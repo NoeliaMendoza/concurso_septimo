@@ -124,7 +124,9 @@ El botón **Aportar desde el campo** permite a una persona con cuenta marcar con
 
 En la ficha de zona, **Ver calificaciones en Google** consulta bajo demanda Places API (New) mediante la función [`place-ratings`](supabase/functions/place-ratings/handler.ts). Devuelve los locales del rubro en 500 m con su calificación y número de reseñas. La clave de Google queda en Supabase y la app no guarda datos de Google, como exigen sus [políticas](https://developers.google.com/maps/documentation/places/web-service/policies). Los resultados muestran la atribución «Google Maps».
 
-1. En Google Cloud, activa la facturación y **Places API (New)**, y crea una clave restringida a esa API.
+Esta función es **opcional y está apagada por defecto**, porque Google exige activar la facturación con una tarjeta aunque exista uso gratuito. Sin ella, cada competidor de la ficha conserva su enlace gratuito para buscarlo en Google Maps. Para activarla:
+
+1. En Google Cloud, activa la facturación y **Places API (New)**, y crea una clave restringida a esa API. Añade `VITE_GOOGLE_RATINGS=true` a `.env` y vuelve a compilar.
 2. Aplica la [migración de cuota](supabase/migrations/20261211050000_places_quota.sql). Agrega `GOOGLE_PLACES_API_KEY` al archivo de secretos y, si quieres, `GOOGLE_PLACES_DAILY_LIMIT` (30 por defecto, unas 900 consultas al mes).
 3. Despliega la función:
 

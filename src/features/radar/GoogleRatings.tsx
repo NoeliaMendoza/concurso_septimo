@@ -34,6 +34,8 @@ async function describeError(error: unknown): Promise<State> {
   return { kind: 'error', message: body?.error ?? 'No se pudieron consultar las calificaciones. Inténtalo de nuevo.', setup: false }
 }
 
+const googleRatingsEnabled = import.meta.env.VITE_GOOGLE_RATINGS === 'true'
+
 const decimal = new Intl.NumberFormat('es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const whole = new Intl.NumberFormat('es-EC')
 
@@ -45,7 +47,8 @@ export function GoogleRatings({ center, category }: { center: Point; category: C
   const [state, setState] = useState<State>({ kind: 'idle' })
   const label = categories.find((item) => item.id === category)?.label.toLowerCase()
 
-  if (!hasSupabaseConfig) return null
+  // Apagado por defecto: Google Places exige una cuenta de facturación. Se activa con VITE_GOOGLE_RATINGS=true.
+  if (!hasSupabaseConfig || !googleRatingsEnabled) return null
 
   async function load() {
     setState({ kind: 'loading' })
