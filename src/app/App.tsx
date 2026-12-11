@@ -3,6 +3,7 @@ import {
   Calculator,
   ChevronDown,
   Coffee,
+  Coins,
   Compass,
   Croissant,
   Info,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react'
 import { AccountPanel } from '../features/accounts/AccountPanel'
 import type { SavedItem } from '../features/accounts/library'
+import { FREE_INITIAL_CREDITS, type CreditPack } from '../features/accounts/PlansPanel'
 import { useAccount } from '../features/accounts/useAccount'
 import { AdSenseCard, adSenseEnabled } from '../features/ads/AdSenseCard'
 import { SponsorCard, SponsorOfferModalContent, type Sponsor } from '../features/ads/SponsorCard'
@@ -97,7 +99,101 @@ export function App() {
   const [sheetDetent, setSheetDetent] = useState<SheetDetent>('peek')
   const [tool, setTool] = useState<ToolView>()
   const [adDismissed, setAdDismissed] = useState(false)
+  const [credits, setCredits] = useState<number>(() => {
+    try {
+      const raw = window.localStorage.getItem('radar-sd-credits')
+      const parsed = raw === null ? NaN : Number(raw)
+      return Number.isInteger(parsed) && parsed >= 0 ? parsed : FREE_INITIAL_CREDITS
+    } catch {
+      return FREE_INITIAL_CREDITS
+    }
+  })
+  const [adFree, setAdFree] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('radar-sd-adfree') === '1'
+    } catch {
+      return false
+    }
+  })
+  const [unlockedZones, setUnlockedZones] = useState<Set<string>>(() => {
+    try {
+      const raw = window.sessionStorage.getItem('radar-sd-unlocked')
+      const list = raw ? (JSON.parse(raw) as unknown) : []
+      return new Set(Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [])
+    } catch {
+      return new Set()
+    }
+  })
   const account = useAccount()
+
+  const persistCredits = useCallback((next: number) => {
+    setCredits(next)
+    try {
+      window.localStorage.setItem('radar-sd-credits', String(next))
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, [])
+
+  const unlockZoneId = useCallback(
+    (id: string) => {
+      setUnlockedZones((previous) => {
+        if (previous.has(id)) return previous
+        const next = new Set(previous)
+        next.add(id)
+        try {
+          window.sessionStorage.setItem('radar-sd-unlocked', JSON.stringify(Array.from(next)))
+        } catch {
+          /* ignore storage restrictions */
+        }
+        return next
+      })
+    },
+    [],
+  )
+
+  const consumeCreditForZone = useCallback(
+    (id: string) => {
+      if (!id) return true
+      if (unlockedZones.has(id)) return true
+      if (credits <= 0) return false
+      persistCredits(credits - 1)
+      unlockZoneId(id)
+      return true
+    },
+    [credits, persistCredits, unlockedZones, unlockZoneId],
+  )
+
+  const buyPack = useCallback(
+    (pack: CreditPack) => {
+      const shouldUnlockSelected = Boolean(selectedId && !unlockedZones.has(selectedId))
+      const nextCredits = credits + pack.credits - (shouldUnlockSelected ? 1 : 0)
+      persistCredits(Math.max(0, nextCredits))
+      if (shouldUnlockSelected && selectedId) {
+        unlockZoneId(selectedId)
+      }
+      if (pack.adFree) {
+        setAdFree(true)
+        try {
+          window.localStorage.setItem('radar-sd-adfree', '1')
+        } catch {
+          /* ignore storage restrictions */
+        }
+      }
+    },
+    [credits, persistCredits, selectedId, unlockedZones, unlockZoneId],
+  )
+
+  const resetFreeMode = useCallback(() => {
+    setAdFree(false)
+    setAdDismissed(false)
+    if (credits < FREE_INITIAL_CREDITS) persistCredits(FREE_INITIAL_CREDITS)
+    try {
+      window.localStorage.setItem('radar-sd-adfree', '0')
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, [credits, persistCredits])
 
   const dismissSponsor = useCallback(() => {
     setAdDismissed(true)
@@ -154,13 +250,17 @@ export function App() {
     [pins, selected],
   )
 
-  const selectZone = useCallback((id: string) => {
-    setSelectedId(id)
-    if (!id.startsWith('unobserved-')) setUnobserved(undefined)
-    if (id) {
-      setSheetDetent((current) => (current === 'peek' ? 'half' : current))
-    }
-  }, [])
+  const selectZone = useCallback(
+    (id: string) => {
+      setSelectedId(id)
+      if (!id.startsWith('unobserved-')) setUnobserved(undefined)
+      if (id) {
+        consumeCreditForZone(id)
+        setSheetDetent((current) => (current === 'peek' ? 'half' : current))
+      }
+    },
+    [consumeCreditForZone],
+  )
 
   const changeParish = useCallback(
     (nextParishId: string) => {
@@ -176,8 +276,7 @@ export function App() {
         if (isInCanton(point) && (!parish || isInParish(point, parish))) {
           const cell = unobservedCell(point)
           setUnobserved(cell)
-          setSelectedId(cell.id)
-          setSheetDetent((current) => (current === 'peek' ? 'half' : current))
+          selectZone(cell.id)
         }
         return
       }
@@ -186,6 +285,12 @@ export function App() {
         setSheetDetent('half')
         return
       }
+      if (credits <= 0) {
+        setPinError('Sin consultas disponibles. Recarga un paquete para analizar nuevos puntos.')
+        setTool({ kind: 'account' })
+        return
+      }
+      persistCredits(credits - 1)
       setPinError('')
       const nextPins: [Point | null, Point | null] =
         activePin === 0 ? [point, pins[1]] : [pins[0], point]
@@ -196,7 +301,7 @@ export function App() {
         setSheetDetent('half')
       }
     },
-    [comparing, activePin, pins, parish],
+    [comparing, activePin, pins, parish, credits, persistCredits, selectZone],
   )
 
   const useDevicePoint = useCallback(
@@ -242,8 +347,22 @@ export function App() {
     setTool(undefined)
   }
 
+  const isSelectedLocked = Boolean(selected && !unlockedZones.has(selected.id))
+
   const utilities = (
-    <div className="nav-utility-capsule" role="group" aria-label="Herramientas y cuenta">
+    <div className="nav-utility-capsule" role="group" aria-label="Herramientas, consultas y cuenta">
+      <button
+        type="button"
+        className="nav-credits-btn motion-pressable"
+        data-tone={credits === 0 ? 'empty' : credits <= 1 ? 'low' : 'ok'}
+        aria-label={`${credits} consultas disponibles. Abrir paquetes de consultas`}
+        title={`${credits} consultas disponibles · Recargar`}
+        onClick={() => setTool({ kind: 'account' })}
+      >
+        <Coins size={14} aria-hidden="true" />
+        <span className="tabular-nums">{credits}</span>
+      </button>
+      <span className="nav-utility-divider" aria-hidden="true" />
       <button
         type="button"
         className="tool-icon motion-pressable"
@@ -257,13 +376,19 @@ export function App() {
       <span className="nav-utility-divider" aria-hidden="true" />
       <button
         type="button"
-        className="tool-icon motion-pressable"
-        aria-label="Mi cuenta"
-        title="Mi cuenta"
+        className="tool-icon relative motion-pressable"
+        aria-label={`Mi cuenta y consultas (${credits} disponibles)`}
+        title={`Mi cuenta · ${credits} consultas`}
         aria-pressed={tool?.kind === 'account'}
         onClick={() => setTool({ kind: 'account' })}
       >
         <UserRound size={15} aria-hidden="true" />
+        {adFree && (
+          <span
+            className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[var(--level-high-fill)]"
+            aria-hidden="true"
+          />
+        )}
       </button>
     </div>
   )
@@ -281,16 +406,19 @@ export function App() {
   // Compute compact summary for Mobile Bottom Sheet's peek bar
   const selectedEval = selected ? evaluate(selected, category) : null
   const liveAds = adSenseEnabled()
-  const showSponsor = sponsorNetwork.enabled && sponsorNetwork.campaigns.length > 0 && !adDismissed
+  const showSponsor =
+    !adFree && sponsorNetwork.enabled && sponsorNetwork.campaigns.length > 0 && !adDismissed
   const openSponsorOffer = useCallback((sponsor: Sponsor) => {
     setTool({ kind: 'sponsor', sponsor })
   }, [])
   const adForZone =
+    !adFree &&
     liveAds &&
     online &&
     (nav === 'business' || nav === 'zone') &&
     selectedEval !== null &&
-    selectedEval.score !== null
+    selectedEval.score !== null &&
+    !isSelectedLocked
 
   const peekSummary = useMemo(() => {
     if (nav === 'info') {
@@ -304,6 +432,13 @@ export function App() {
       }
     }
     if (selected && selectedEval) {
+      if (isSelectedLocked) {
+        return {
+          title: selected.name,
+          meta: 'Recargar consultas',
+          level: 'medium' as const,
+        }
+      }
       return {
         title: selected.name,
         meta:
@@ -339,6 +474,8 @@ export function App() {
           onSelect={selectZone}
           onSelectCategory={setCategory}
           onReport={openReport}
+          locked={isSelectedLocked}
+          onOpenPacks={() => setTool({ kind: 'account' })}
         />
       )}
       {nav === 'comparison' && (
@@ -664,16 +801,26 @@ export function App() {
         <ToolDialog
           title={
             tool.kind === 'account'
-              ? 'Mi cuenta'
+              ? 'Mi cuenta y consultas'
               : tool.kind === 'calculator'
                 ? 'Calculadora de viabilidad'
                 : tool.kind === 'sponsor'
                   ? tool.sponsor.name
                   : 'Informe de zona'
           }
+          wide={tool.kind === 'account'}
           onClose={() => setTool(undefined)}
         >
-          {tool.kind === 'account' && <AccountPanel account={account} onOpen={openSaved} />}
+          {tool.kind === 'account' && (
+            <AccountPanel
+              account={account}
+              credits={credits}
+              adFree={adFree}
+              onBuyPack={buyPack}
+              onResetFree={resetFreeMode}
+              onOpen={openSaved}
+            />
+          )}
           {tool.kind === 'calculator' && <ViabilityCalculator />}
           {tool.kind === 'sponsor' && <SponsorOfferModalContent sponsor={tool.sponsor} />}
           {tool.kind === 'new-report' && (

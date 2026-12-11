@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, MapPin, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Coins, ExternalLink, FileText, Lock, MapPin, Users } from 'lucide-react'
 import { useAnimatedNumber } from '../../lib/useAnimatedNumber'
 import { parishes } from './geography'
 import {
@@ -27,6 +27,8 @@ interface Props {
   onSelect: (id: string) => void
   onSelectCategory?: (id: CategoryId) => void
   onReport: (zone: Zone) => void
+  locked?: boolean
+  onOpenPacks?: () => void
 }
 
 type DetailSection = 'main' | 'competitors' | 'attractors'
@@ -95,6 +97,8 @@ export function ZoneDetails({
   onSelect,
   onSelectCategory,
   onReport,
+  locked = false,
+  onOpenPacks,
 }: Props) {
   const [section, setSection] = useState<DetailSection>('main')
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
@@ -211,7 +215,7 @@ export function ZoneDetails({
         )}
       </div>
 
-      {zone && (
+      {zone && !locked && (
         <button
           type="button"
           className="tool-button motion-pressable self-start"
@@ -335,6 +339,28 @@ export function ZoneDetails({
         <p className="motion-panel-swap rounded-2xl border border-dashed border-[var(--hairline-strong)] bg-[rgba(255,255,255,0.45)] p-4 text-sm text-[var(--ink-secondary)]">
           Toca una celda en el mapa o filtra por parroquia y oportunidad arriba para ver su índice y evidencia comercial.
         </p>
+      ) : locked ? (
+        <div className="credit-gate-card motion-panel-swap" role="status">
+          <span className="credit-gate-icon" aria-hidden="true">
+            <Lock size={19} />
+          </span>
+          <h3 className="mt-2.5 text-[0.98rem] font-bold tracking-tight text-[var(--ink)]">
+            Sin consultas disponibles
+          </h3>
+          <p className="muted mt-1 text-xs leading-relaxed">
+            Usaste tus consultas gratuitas. Recarga un paquete de pago único (sin suscripción mensual) para desbloquear el índice, competidores y población de <strong>{zone.name}</strong>.
+          </p>
+          {onOpenPacks && (
+            <button
+              type="button"
+              className="tool-button primary motion-pressable mt-3.5 w-full"
+              onClick={onOpenPacks}
+            >
+              <Coins size={15} aria-hidden="true" />
+              <span>Recargar consultas</span>
+            </button>
+          )}
+        </div>
       ) : (
         <>
           {/* Section Switcher inside the Aside (Press to View) */}

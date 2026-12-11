@@ -44,6 +44,32 @@
   color: var(--accent);
 }
 
+.nav-credits-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 2.2rem;
+  padding: 0 0.65rem;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.nav-credits-btn:hover {
+  background: rgba(15, 95, 73, 0.08);
+}
+
+.nav-credits-btn[data-tone="low"] {
+  color: var(--level-medium);
+}
+
+.nav-credits-btn[data-tone="empty"] {
+  background: var(--level-low-tint);
+  color: var(--level-low);
+}
+
 /* Tactile iOS 27 Action Buttons */
 .tool-button {
   display: inline-flex;
@@ -140,6 +166,10 @@
     0 24px 64px -16px rgba(17, 24, 22, 0.28),
     var(--specular);
   animation: dialog-enter 320ms var(--ease-spring) both;
+}
+
+.tool-dialog[data-wide="true"] {
+  width: min(calc(100% - 1.5rem), 56rem);
 }
 
 .tool-dialog::backdrop {
@@ -250,6 +280,369 @@
 
 .report-print {
   display: none;
+}
+
+/* ==========================================================================
+   Netflix-Style 3-Tier Subscription Plans · iOS 27 Liquid Glass
+   ========================================================================== */
+.billing-toggle {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--glass-recessed);
+  border: 1px solid rgba(17, 24, 22, 0.06);
+}
+
+.billing-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc((100% - 6px) / 2);
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  box-shadow: var(--shadow-thumb);
+  pointer-events: none;
+}
+
+.billing-toggle[data-active="1"] .billing-thumb {
+  transform: translate3d(100%, 0, 0);
+}
+
+.billing-toggle button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.22rem 0.78rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.billing-toggle button[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.billing-save {
+  padding: 0.08rem 0.36rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.credits-balance-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--specular);
+  font-size: 0.86rem;
+}
+
+.credit-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1.35rem 1.1rem;
+  border: 1px solid var(--level-medium-border);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(234, 179, 67, 0.09) 0%, rgba(255, 255, 255, 0.86) 100%);
+  box-shadow: var(--specular);
+}
+
+.credit-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 15px;
+  background: var(--level-medium-tint);
+  color: var(--level-medium);
+}
+
+.plans-grid {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: 1fr;
+}
+
+@media (width >= 46rem) {
+  .credits-balance-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.85rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: var(--specular);
+  font-size: 0.86rem;
+}
+
+.credit-gate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 1.35rem 1.1rem;
+  border: 1px solid var(--level-medium-border);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(234, 179, 67, 0.09) 0%, rgba(255, 255, 255, 0.86) 100%);
+  box-shadow: var(--specular);
+}
+
+.credit-gate-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 15px;
+  background: var(--level-medium-tint);
+  color: var(--level-medium);
+}
+
+.plans-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.05rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow:
+    0 4px 16px -8px rgba(17, 24, 22, 0.08),
+    var(--specular);
+  transition:
+    transform 260ms var(--ease-spring),
+    border-color 220ms var(--ease-ios),
+    box-shadow 260ms var(--ease-ios);
+}
+
+.plan-card:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+/* Tier 2 · Emprendedor (Popular Emerald Tint) */
+.plan-card[data-accent="emerald"] {
+  border-color: rgba(15, 95, 73, 0.32);
+  background: linear-gradient(180deg, rgba(16, 132, 98, 0.085) 0%, rgba(255, 255, 255, 0.94) 52%);
+  box-shadow:
+    0 12px 30px -12px rgba(15, 95, 73, 0.22),
+    var(--specular);
+}
+
+/* Tier 3 · Empresarial (Deep Carbon-Pine Executive Card) */
+.plan-card[data-accent="dark"] {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(160deg, #132c25 0%, #0d1f1b 100%);
+  color: #f3f7f5;
+  box-shadow:
+    0 14px 32px -12px rgba(11, 28, 23, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.plan-card[data-active="true"] {
+  box-shadow:
+    0 0 0 2px var(--accent-vivid),
+    0 14px 30px -12px rgba(15, 95, 73, 0.24);
+}
+
+.plan-card-header {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.plan-card[data-accent="dark"] .plan-card-header {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+
+.plan-tier-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 11px;
+  background: var(--glass-recessed);
+  color: var(--ink-secondary);
+}
+
+.plan-card[data-accent="emerald"] .plan-tier-icon {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.plan-card[data-accent="dark"] .plan-tier-icon {
+  background: rgba(255, 255, 255, 0.14);
+  color: #7ee3be;
+}
+
+.plan-badge {
+  padding: 0.2rem 0.56rem;
+  border-radius: var(--radius-pill);
+  background: var(--glass-recessed);
+  color: var(--ink-secondary);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.plan-card[data-accent="emerald"] .plan-badge {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.plan-card[data-accent="dark"] .plan-badge {
+  background: rgba(126, 227, 190, 0.16);
+  color: #8ee8c7;
+}
+
+.plan-name {
+  font-family: var(--font-display);
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.plan-subtitle {
+  margin-top: 0.2rem;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--ink-secondary);
+}
+
+.plan-card[data-accent="dark"] .plan-subtitle,
+.plan-card[data-accent="dark"] .plan-period,
+.plan-card[data-accent="dark"] .plan-billing-note {
+  color: rgba(235, 245, 241, 0.7);
+}
+
+.plan-price {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+}
+
+.plan-period {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+}
+
+.plan-billing-note {
+  margin-top: 0.2rem;
+  font-size: 0.7rem;
+  color: var(--ink-tertiary);
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0.85rem 0 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  line-height: 1.38;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.48rem;
+}
+
+.plan-check {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.08rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.plan-card[data-accent="dark"] .plan-check {
+  background: rgba(126, 227, 190, 0.18);
+  color: #7ee3be;
+}
+
+.plan-cta {
+  display: inline-flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--hairline-strong);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 0.81rem;
+  font-weight: 650;
+}
+
+.plan-cta:hover {
+  background: #ffffff;
+}
+
+.plan-card[data-accent="emerald"] .plan-cta {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 95, 73, 0.28);
+}
+
+.plan-card[data-accent="emerald"] .plan-cta:hover {
+  background: var(--accent-strong);
+}
+
+.plan-card[data-accent="dark"] .plan-cta {
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #0d1f1b;
+}
+
+.plan-card[data-accent="dark"] .plan-cta:hover {
+  background: #e6f5ee;
+}
+
+.plan-cta.is-current {
+  background: var(--level-high-tint) !important;
+  border-color: var(--level-high-border) !important;
+  color: var(--level-high) !important;
+  box-shadow: none !important;
+}
+
+.plan-card[data-accent="dark"] .plan-cta.is-current {
+  background: rgba(126, 227, 190, 0.18) !important;
+  border-color: rgba(126, 227, 190, 0.35) !important;
+  color: #8ee8c7 !important;
 }
 
 /* Geolocation Map Controls */
