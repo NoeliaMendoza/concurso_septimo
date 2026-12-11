@@ -50,7 +50,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,png,ico,jpg}'],
       },
     }),
   ],

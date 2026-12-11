@@ -20,7 +20,8 @@ import { AccountPanel } from '../features/accounts/AccountPanel'
 import type { SavedItem } from '../features/accounts/library'
 import { useAccount } from '../features/accounts/useAccount'
 import { AdSenseCard, adSenseEnabled } from '../features/ads/AdSenseCard'
-import { SponsorCard } from '../features/ads/SponsorCard'
+import { SponsorCard, SponsorOfferModalContent, type Sponsor } from '../features/ads/SponsorCard'
+import { useSponsors } from '../features/ads/useSponsors'
 import { InstallButton } from '../features/pwa/InstallButton'
 import { analysisRadius, analyzePoint, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
@@ -50,11 +51,9 @@ type ToolView =
   | { kind: 'calculator' }
   | { kind: 'new-report'; zone: Zone; category: CategoryId }
   | { kind: 'saved-report'; report: ZoneReport }
+  | { kind: 'sponsor'; sponsor: Sponsor }
 
-const sampleSponsor = {
-  name: 'Espacio para comercios locales',
-  description: 'Aquí aparecerá un anuncio de un negocio de Santo Domingo.',
-}
+const SPONSOR_DISMISSED_KEY = 'radar-sd-sponsor-dismissed'
 
 const categoryIcons: Record<CategoryId, ReactNode> = {
   grocery: <ShoppingBag size={14} aria-hidden="true" />,
@@ -99,9 +98,26 @@ export function App() {
   const [pinError, setPinError] = useState('')
   const [sheetDetent, setSheetDetent] = useState<SheetDetent>('peek')
   const [tool, setTool] = useState<ToolView>()
+  const [adDismissed, setAdDismissed] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(SPONSOR_DISMISSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const account = useAccount()
 
+  const dismissSponsor = useCallback(() => {
+    setAdDismissed(true)
+    try {
+      window.sessionStorage.setItem(SPONSOR_DISMISSED_KEY, '1')
+    } catch {
+      /* ignore storage restrictions */
+    }
+  }, [])
+
   const { zones, source, status, retry } = useZones(online)
+  const sponsorNetwork = useSponsors(online)
   const parishCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const item of parishes) {
@@ -278,6 +294,11 @@ export function App() {
   // Compute compact summary for Mobile Bottom Sheet's peek bar
   const selectedEval = selected ? evaluate(selected, category) : null
   const liveAds = adSenseEnabled()
+  const showSponsor =
+    !liveAds && sponsorNetwork.enabled && sponsorNetwork.campaigns.length > 0 && !adDismissed
+  const openSponsorOffer = useCallback((sponsor: Sponsor) => {
+    setTool({ kind: 'sponsor', sponsor })
+  }, [])
   const adForZone =
     liveAds &&
     online &&
@@ -358,7 +379,10 @@ export function App() {
           status={status}
           online={online}
           retry={retry}
-          sponsor={liveAds ? undefined : sampleSponsor}
+          sponsors={showSponsor ? sponsorNetwork.campaigns : undefined}
+          rotateMs={sponsorNetwork.rotateMs}
+          onDismissSponsor={dismissSponsor}
+          onOpenSponsor={openSponsorOffer}
         />
       )}
     </div>
@@ -555,8 +579,8 @@ export function App() {
               </div>
 
               {/* Compact Footer Bar inside Desktop Aside */}
-              {nav !== 'info' && (!liveAds || (online && status === 'unavailable')) && (
-                <div className="border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.42)] p-3.5">
+              {nav !== 'info' && (showSponsor || (online && status === 'unavailable')) && (
+                <div className="border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.42)] p-3">
                   {online && status === 'unavailable' && (
                     <div className="mb-2.5 flex items-center justify-between gap-2 text-xs" role="status">
                       <span className="muted">Sin conexión a Supabase</span>
@@ -566,7 +590,15 @@ export function App() {
                       </button>
                     </div>
                   )}
-                  {!liveAds && <SponsorCard sponsor={sampleSponsor} />}
+                  {showSponsor && (
+                    <SponsorCard
+                      campaigns={sponsorNetwork.campaigns}
+                      rotateMs={sponsorNetwork.rotateMs}
+                      onDismiss={dismissSponsor}
+                      onOpenOffer={openSponsorOffer}
+                      compact
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -587,9 +619,14 @@ export function App() {
         >
           {panelContent}
           {adForZone && sheetDetent !== 'peek' && <AdSenseCard />}
-          {!liveAds && nav !== 'info' && (
+          {showSponsor && nav !== 'info' && (
             <div className="mt-4">
-              <SponsorCard sponsor={sampleSponsor} />
+              <SponsorCard
+                campaigns={sponsorNetwork.campaigns}
+                rotateMs={sponsorNetwork.rotateMs}
+                onDismiss={dismissSponsor}
+                onOpenOffer={openSponsorOffer}
+              />
             </div>
           )}
         </MobileSheet>
@@ -631,12 +668,15 @@ export function App() {
               ? 'Mi cuenta'
               : tool.kind === 'calculator'
                 ? 'Calculadora de viabilidad'
-                : 'Informe de zona'
+                : tool.kind === 'sponsor'
+                  ? tool.sponsor.name
+                  : 'Informe de zona'
           }
           onClose={() => setTool(undefined)}
         >
           {tool.kind === 'account' && <AccountPanel account={account} onOpen={openSaved} />}
           {tool.kind === 'calculator' && <ViabilityCalculator />}
+          {tool.kind === 'sponsor' && <SponsorOfferModalContent sponsor={tool.sponsor} />}
           {tool.kind === 'new-report' && (
             <ReportLoader
               zone={tool.zone}

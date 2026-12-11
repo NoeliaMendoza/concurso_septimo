@@ -10,10 +10,22 @@ interface Props {
   status: 'ready' | 'loading' | 'empty' | 'unavailable'
   online: boolean
   retry: () => void
-  sponsor?: Sponsor
+  sponsors?: Sponsor[]
+  rotateMs?: number
+  onDismissSponsor?: () => void
+  onOpenSponsor?: (sponsor: Sponsor) => void
 }
 
-export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
+export function InfoPanel({
+  source,
+  status,
+  online,
+  retry,
+  sponsors,
+  rotateMs,
+  onDismissSponsor,
+  onOpenSponsor,
+}: Props) {
   const [section, setSection] = useState<'formula' | 'sources'>('formula')
 
   return (
@@ -97,7 +109,14 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
             </div>
           </div>
 
-          {sponsor && <SponsorCard sponsor={sponsor} />}
+          {sponsors && sponsors.length > 0 && (
+            <SponsorCard
+              campaigns={sponsors}
+              rotateMs={rotateMs}
+              onDismiss={onDismissSponsor}
+              onOpenOffer={onOpenSponsor}
+            />
+          )}
         </div>
       ) : (
         <div key="sources" className="motion-panel-swap grid gap-3">
@@ -186,7 +205,14 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
             </div>
           )}
 
-          {sponsor && <SponsorCard sponsor={sponsor} />}
+          {sponsors && sponsors.length > 0 && (
+            <SponsorCard
+              campaigns={sponsors}
+              rotateMs={rotateMs}
+              onDismiss={onDismissSponsor}
+              onOpenOffer={onOpenSponsor}
+            />
+          )}
         </div>
       )}
       <a className="muted self-start text-xs underline" href={`${import.meta.env.BASE_URL}privacidad.html`}>Privacidad</a>
