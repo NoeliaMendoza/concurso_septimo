@@ -1,6 +1,6 @@
 # Radar SD
 
-Mapa de oportunidades comerciales de Santo Domingo, Ecuador. Permite explorar el índice de oportunidad de un rubro en el mapa y consultar los tres rubros más subatendidos de una zona.
+Mapa de oportunidades comerciales del cantón Santo Domingo, Ecuador. Permite explorar el índice por rubro, consultar los tres rubros más subatendidos de una celda y comparar dos ubicaciones antes de visitar los locales.
 
 ## Ejecutar en local
 
@@ -11,7 +11,34 @@ npm.cmd install
 npm.cmd run dev
 ```
 ej
-Abre la dirección que muestra Vite. En macOS o Linux usa `npm` en lugar de `npm.cmd`. La app arranca con 12 celdas de demostración y cuatro rubros. Los conteos y pesos son sintéticos y las celdas tienen nombres descriptivos.
+Abre la dirección que muestra Vite. En macOS o Linux usa `npm` en lugar de `npm.cmd`. El catálogo local arranca sin credenciales y cubre el límite del cantón. Las celdas grises indican registros insuficientes para calcular el índice.
+
+## Datos y responsabilidades
+
+| Módulo | Responsabilidad | Archivos |
+| --- | --- | --- |
+| Importación de datos | Persona A | `src/features/radar/sources.ts`, `src/features/radar/data/` |
+| Cuadrícula y motor del índice | Persona A | `src/features/radar/engine.ts`, `src/features/radar/model.ts` |
+| Mapa y selector de negocio | Persona B | `src/features/radar/ZoneMap.tsx`, `src/app/App.tsx` |
+| Panel de zona y modo inverso | Motor de A e interfaz de B | `src/features/radar/ZoneDetails.tsx` |
+| Simulador y comparador de pines | Motor de A e interfaz de B | `src/features/radar/PinComparison.tsx` |
+
+El [límite cantonal](src/features/radar/data/canton.geojson) corresponde al DPA 2301 de la capa de 2023 del Geoportal de Gestión de Riesgos, generalizado para el visor. El filtro usa las [circunscripciones de la capa parroquial](src/features/radar/data/parroquias.geojson), que representa a la cabecera urbana en conjunto. El [catálogo OSM](src/features/radar/data/openstreetmap.json) contiene atributos seleccionados de OpenStreetMap, disponible bajo ODbL 1.0. La fecha de corte en el JSON y en la interfaz corresponde a la copia utilizada. [Capa cantonal de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_CANTONAL/FeatureServer/0) · [Capa parroquial de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_PARROQUIAL/FeatureServer/0) · [Licencia y atribución OSM](https://www.openstreetmap.org/copyright)
+
+### Cargar el CSV propio
+
+Añade los lugares levantados en campo a [afluencia.csv](src/features/radar/data/afluencia.csv). La plantilla empieza vacía. Usa UTF-8, punto decimal y el encabezado `nombre,latitud,longitud,peso`. El peso debe ser un entero del 1 al 5. Usa comillas dobles si el nombre contiene comas y escribe dos comillas para representar una comilla literal. Se omiten filas inválidas, duplicadas y ubicaciones fuera del cantón. Si un lugar propio coincide por nombre y está a menos de 35 m de un punto de OSM, prevalece el lugar propio.
+
+### Actualizar OpenStreetMap
+
+Puedes sustituir el JSON local por una respuesta Overpass con `elements` y `osm3s.timestamp_osm_base`. Usa `out center;` para recibir las coordenadas de vías y relaciones, además de nodos. También puedes regenerar el archivo desde el [extracto de Ecuador de Geofabrik](https://download.geofabrik.de/south-america/ecuador.html):
+
+```powershell
+python -m pip install osmium
+python scripts/extraer-osm.py ruta/al/ecuador-latest.osm.pbf src/features/radar/data/openstreetmap.json
+```
+
+El extractor trabaja sobre la extensión rectangular y la aplicación descarta los puntos que caen fuera del polígono. Tras actualizar cualquiera de las fuentes, vuelve a compilar para incluir los cambios en la PWA.
 
 ## Probar la PWA
 
@@ -20,16 +47,16 @@ npm.cmd run build
 npm.cmd run preview
 ```
 
-Abre la URL que muestra Vite y espera a que se registre el *service worker*. El botón **Instalar app** aparece cuando el navegador ofrece el aviso. También puedes instalarla desde el menú del navegador si lo admite. La instalación y el caché de producción requieren localhost o HTTPS. Después de la primera carga, la interfaz y las celdas de demostración siguen disponibles sin red. Las calles de OpenStreetMap y las consultas nuevas a Supabase requieren conexión. [Guía de Vite PWA](https://vite-pwa-org.netlify.app/guide/) · [Política de mapas de OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/)
+Abre la URL que muestra Vite y espera a que se registre el *service worker*. El botón **Instalar app** aparece cuando el navegador ofrece el aviso. También puedes instalarla desde el menú del navegador si lo admite. La instalación y el caché de producción requieren localhost o HTTPS. Después de la primera carga, el catálogo, el límite y los análisis de ubicación siguen disponibles sin red. Las calles de OpenStreetMap y las consultas nuevas a Supabase requieren conexión. [Guía de Vite PWA](https://vite-pwa-org.netlify.app/guide/) · [Política de mapas de OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/)
 
 ## Conectar Supabase
 
-1. Ejecuta la [migración inicial](supabase/migrations/20261211000000_create_radar.sql) en el editor SQL de tu proyecto.
+1. Ejecuta en orden la [migración inicial](supabase/migrations/20261211000000_create_radar.sql) y la [migración de cafeterías](supabase/migrations/20261211010000_add_cafes.sql) en el editor SQL de tu proyecto. En una instalación existente, ejecuta solo las migraciones pendientes.
 2. Copia [.env.example](.env.example) a `.env.local`. Completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` con los valores de tu proyecto. La URL y la clave publicable se incluyen en la compilación del navegador. [Supabase con React](https://supabase.com/docs/guides/getting-started/quickstarts/reactjs)
 3. Carga las celdas en `zones` con sus límites y los conteos por rubro. Carga los puntos de afluencia en `attractors` con su `zone_id` y un peso de 1 a 5. Cambia `is_published` a `true` cuando la celda esté lista. La migración habilita lectura pública de las zonas publicadas y sus puntos de afluencia mediante RLS. [Seguridad por filas en Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)
-4. Reinicia Vite o genera una nueva compilación. La etiqueta **Datos publicados** aparece al recibir zonas desde Supabase.
+4. Reinicia Vite o genera una nueva compilación. La etiqueta **Catálogo y zonas publicadas** aparece al recibir zonas del cantón desde Supabase. Cada zona publicada tiene prioridad sobre la celda local que contiene su centro.
 
-Con la base vacía o sin acceso a Supabase, la app usa datos de demostración. Si pierde conexión después de recibir zonas publicadas, conserva la consulta en memoria mientras la página siga abierta.
+Con la base vacía o sin acceso a Supabase, la app usa el catálogo local. Si pierde conexión después de recibir zonas publicadas, conserva la consulta en memoria mientras la página siga abierta. El comparador utiliza siempre el catálogo local porque necesita las coordenadas individuales de los lugares.
 
 ## Estructura
 
@@ -42,6 +69,6 @@ Con la base vacía o sin acceso a Supabase, la app usa datos de demostración. S
 | `src/lib/supabase.ts` | Configuración del cliente de Supabase |
 | `supabase/migrations/` | Tablas, restricciones y políticas de lectura |
 
-El índice divide la suma de los pesos de afluencia entre el número de competidores del rubro más uno. Los umbrales iniciales son 4 para oportunidad alta y 2 para media. El modo por zona ordena los rubros por el mismo índice. Ambos cálculos viven en [model.ts](src/features/radar/model.ts).
+El motor agrega los registros a celdas de aproximadamente 500 m. El índice divide la suma de los pesos de afluencia entre el número de competidores mapeados del rubro más uno. Los umbrales iniciales son 4 para oportunidad alta y 2 para media. El catálogo local requiere al menos un comercio y un punto de afluencia registrados en la celda para calcular el índice. El modo inverso ordena los rubros por este mismo índice. El comparador usa el mismo cálculo a 300 m en línea recta alrededor de cada pin. Los pesos representan afluencia potencial y las cifras son orientativas.
 
-La monetización de esta base usa una tarjeta marcada como **Publicidad** en el panel lateral. La tarjeta no afecta el índice. Puedes sustituir el anuncio de ejemplo en [App.tsx](src/app/App.tsx) con el nombre, la descripción y la URL HTTPS de un patrocinador.
+La monetización de esta base usa una tarjeta marcada como **Patrocinado** en el panel lateral. El índice se calcula únicamente con los datos geográficos. Puedes sustituir el anuncio de ejemplo en [App.tsx](src/app/App.tsx) con el nombre, la descripción y la URL HTTPS de un patrocinador.

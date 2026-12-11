@@ -3,35 +3,52 @@ export const categories = [
   { id: 'pharmacy', label: 'Farmacias' },
   { id: 'restaurant', label: 'Restaurantes' },
   { id: 'bakery', label: 'Panaderías' },
+  { id: 'cafe', label: 'Cafeterías' },
 ] as const
 
 export type CategoryId = (typeof categories)[number]['id']
+export type Point = [latitude: number, longitude: number]
+
+export interface Attractor {
+  name: string
+  weight: number
+  source?: 'OpenStreetMap' | 'Levantamiento propio'
+}
 
 export interface Zone {
   id: string
   name: string
-  bounds: [[south: number, west: number], [north: number, east: number]]
-  competitors: Record<CategoryId, number>
-  attractors: { name: string; weight: number }[]
+  bounds: [Point, Point]
+  competitors: Partial<Record<CategoryId, number>>
+  attractors: Attractor[]
+  coverage?: boolean
+}
+
+export function zoneCenter({ bounds: [[south, west], [north, east]] }: Zone): Point {
+  return [(south + north) / 2, (west + east) / 2]
 }
 
 export const levels = {
   high: { label: 'Alta', color: '#168466', fill: '#36c895' },
   medium: { label: 'Media', color: '#a97415', fill: '#f6c561' },
   low: { label: 'Baja', color: '#bb6350', fill: '#f6a891' },
+  unknown: { label: 'Datos insuficientes', color: '#747c77', fill: '#c2c9c3' },
 }
 
 export function evaluate(zone: Zone, category: CategoryId) {
   const demand = zone.attractors.reduce((total, place) => total + place.weight, 0)
   const competitors = zone.competitors[category]
-  const score = demand / (competitors + 1)
-  const level = score >= 4 ? levels.high : score >= 2 ? levels.medium : levels.low
+  const score = competitors === undefined || zone.attractors.length === 0 || zone.coverage === false
+    ? null
+    : demand / (competitors + 1)
+  const level = score === null ? levels.unknown : score >= 4 ? levels.high : score >= 2 ? levels.medium : levels.low
   return { demand, competitors, score, level }
 }
 
 export function rankCategories(zone: Zone) {
   return categories
     .map((category) => ({ ...category, ...evaluate(zone, category.id) }))
+    .filter((item): item is typeof item & { score: number } => item.score !== null)
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
 }

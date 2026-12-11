@@ -60,7 +60,9 @@ h1 { font-size: clamp(2rem, 5vw, 3.35rem); font-weight: 750; line-height: 1.04; 
 }
 .segmented button:hover { background: #dce9df; }
 .segmented button[aria-pressed="true"] { color: white; background: var(--forest); }
-.category-control { width: min(100%, 14rem); }
+.map-filters { min-width: min(100%, 19rem); }
+.category-control { flex: 1 1 9rem; min-width: 0; max-width: 13rem; }
+.category-control select { text-overflow: ellipsis; }
 .label { color: var(--muted); font-size: .7rem; font-weight: 750; letter-spacing: .065em; text-transform: uppercase; }
 .control {
   min-height: 2.5rem;
@@ -80,6 +82,7 @@ h1 { font-size: clamp(2rem, 5vw, 3.35rem); font-weight: 750; line-height: 1.04; 
   font-family: var(--font-sans);
 }
 .zone-cell { cursor: pointer; }
+.map-shell.picking-point .leaflet-container { cursor: crosshair; }
 .map-tools button {
   display: grid;
   place-items: center;
@@ -92,8 +95,14 @@ h1 { font-size: clamp(2rem, 5vw, 3.35rem); font-weight: 750; line-height: 1.04; 
   box-shadow: 0 2px 6px #103a3214;
 }
 .map-tools button:hover { background: #edf7ee; }
+.map-tools .map-center-action { width: auto; padding-inline: .55rem; font-size: .75rem; font-weight: 700; }
 .map-legend, .map-notice { padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .65rem; background: white; box-shadow: 0 2px 6px #103a3214; }
 .legend-dot { width: .65rem; height: .65rem; border: 1px solid; border-radius: 50%; }
+.attraction-list { max-height: 10rem; overflow-y: auto; font-size: .85rem; }
+.attraction-list li { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.pin-card { padding: .9rem; border: 1px solid var(--line); border-radius: .8rem; background: #f7faf7; }
+.pin-select { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .55rem; background: white; font-size: .9rem; font-weight: 650; }
+.pin-select[aria-pressed="true"] { background: var(--forest); border-color: var(--forest); color: white; }
 
 .detail-card { padding: 1.2rem; }
 .feature-icon { display: grid; place-items: center; width: 2.7rem; height: 2.7rem; border-radius: .75rem; color: #236652; background: #e3f4e9; }

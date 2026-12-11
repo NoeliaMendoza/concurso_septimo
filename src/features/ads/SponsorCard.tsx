@@ -11,7 +11,7 @@ export function SponsorCard({ sponsor }: { sponsor: Sponsor }) {
     <aside className="sponsor flex gap-3" aria-label="Publicidad">
       <Store size={19} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div>
-        <p className="label">Publicidad</p>
+        <p className="label">Patrocinado</p>
         <p className="mt-1 text-sm font-bold">{sponsor.name}</p>
         <p className="muted mt-1 text-sm">{sponsor.description}</p>
         {sponsor.url && (

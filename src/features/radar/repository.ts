@@ -12,21 +12,30 @@ interface PublishedZone {
   pharmacy_count: number
   restaurant_count: number
   bakery_count: number
+  cafe_count?: number | null
   attractors: Zone['attractors']
 }
 
 export async function getPublishedZones(signal: AbortSignal): Promise<Zone[]> {
-  const { data, error } = await getSupabase()
-    .from('zones')
-    .select('id,name,south,west,north,east,grocery_count,pharmacy_count,restaurant_count,bakery_count,attractors(name,weight)')
-    .order('name')
-    .order('id')
-    .abortSignal(signal)
-    .returns<PublishedZone[]>()
+  const client = await getSupabase()
+  const pageSize = 500
+  const published: PublishedZone[] = []
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from('zones')
+      .select('*,attractors(name,weight)')
+      .order('name')
+      .order('id')
+      .range(offset, offset + pageSize - 1)
+      .abortSignal(signal)
+      .returns<PublishedZone[]>()
 
-  if (error) throw error
+    if (error) throw error
+    published.push(...data)
+    if (data.length < pageSize) break
+  }
 
-  return (data ?? []).map((zone) => ({
+  return published.map((zone) => ({
     id: zone.id,
     name: zone.name,
     bounds: [[zone.south, zone.west], [zone.north, zone.east]],
@@ -35,6 +44,7 @@ export async function getPublishedZones(signal: AbortSignal): Promise<Zone[]> {
       pharmacy: zone.pharmacy_count,
       restaurant: zone.restaurant_count,
       bakery: zone.bakery_count,
+      cafe: zone.cafe_count ?? undefined,
     },
     attractors: zone.attractors,
   }))
