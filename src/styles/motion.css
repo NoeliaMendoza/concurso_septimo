@@ -1,0 +1,223 @@
+/* ==========================================================================
+   Sectioned Motion System · iOS 27 Fluid Spring Choreography
+   Organized by interface section for maintainable, purposeful motion.
+   ========================================================================== */
+
+:root {
+  /* Fluid Apple-like Physics Curves */
+  --ease-ios: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring-tactile: cubic-bezier(0.34, 1.32, 0.64, 1);
+
+  /* Timing Scale */
+  --dur-tap: 140ms;
+  --dur-micro: 240ms;
+  --dur-control: 360ms;
+  --dur-section: 520ms;
+  --dur-data: 440ms;
+}
+
+/* --------------------------------------------------------------------------
+   Section 1 · Floating iOS 27 Navigation Bar & Bottom Tab Bar
+   -------------------------------------------------------------------------- */
+@keyframes nav-settle {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes tabbar-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 16px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+.motion-nav {
+  animation: nav-settle var(--dur-section) var(--ease-ios) both;
+}
+
+.motion-tabbar {
+  animation: tabbar-rise var(--dur-section) var(--ease-spring) 120ms both;
+}
+
+.motion-tab-pill {
+  transition: transform 380ms var(--ease-spring);
+  will-change: transform;
+}
+
+@keyframes pulse-live {
+  0%, 100% {
+    opacity: 0.95;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
+.motion-live-dot {
+  animation: pulse-live 2.8s ease-in-out infinite;
+}
+
+/* --------------------------------------------------------------------------
+   Section 2 · Map Canvas & Floating Liquid Glass Overlays
+   -------------------------------------------------------------------------- */
+@keyframes surface-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes overlay-float-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.motion-map-section {
+  animation: surface-reveal 560ms var(--ease-ios) 60ms both;
+}
+
+.motion-map-overlay {
+  animation: overlay-float-in 440ms var(--ease-spring) 200ms both;
+}
+
+/* --------------------------------------------------------------------------
+   Section 3 · Tactile Controls & Segmented Switchers
+   -------------------------------------------------------------------------- */
+.motion-pressable {
+  transition:
+    transform var(--dur-tap) var(--ease-spring),
+    background-color var(--dur-micro) var(--ease-ios),
+    border-color var(--dur-micro) var(--ease-ios),
+    color var(--dur-micro) var(--ease-ios),
+    box-shadow var(--dur-micro) var(--ease-ios);
+  will-change: transform;
+}
+
+.motion-pressable:active {
+  transform: scale(0.965);
+}
+
+.motion-segmented-thumb {
+  transition: transform var(--dur-control) var(--ease-spring);
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   Section 4 · Desktop Aside & Mobile Spring Bottom Sheet
+   -------------------------------------------------------------------------- */
+.motion-aside-section {
+  animation: surface-reveal 560ms var(--ease-ios) 120ms both;
+}
+
+.motion-sheet {
+  transition:
+    height 420ms var(--ease-spring),
+    box-shadow 320ms var(--ease-ios);
+  will-change: height;
+}
+
+.motion-sheet.is-dragging {
+  transition: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   Section 5 · Inspector View Swaps & Animated Data Transitions
+   -------------------------------------------------------------------------- */
+@keyframes panel-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-panel-swap {
+  animation: panel-swap 320ms var(--ease-ios) both;
+}
+
+@keyframes rank-item-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 9px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.motion-stagger-item {
+  animation: rank-item-enter 360ms var(--ease-ios) both;
+  animation-delay: calc(var(--stagger-index, 0) * 50ms);
+}
+
+.motion-meter-fill {
+  transition:
+    transform var(--dur-data) var(--ease-spring),
+    background-color var(--dur-control) var(--ease-ios);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.motion-tint-shift {
+  transition:
+    background-color var(--dur-control) var(--ease-ios),
+    border-color var(--dur-control) var(--ease-ios),
+    color var(--dur-control) var(--ease-ios);
+}
+
+/* --------------------------------------------------------------------------
+   Section 6 · Notices & Reduced Motion Accessibility
+   -------------------------------------------------------------------------- */
+.motion-notice {
+  animation: panel-swap 280ms var(--ease-ios) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-nav,
+  .motion-tabbar,
+  .motion-live-dot,
+  .motion-map-section,
+  .motion-map-overlay,
+  .motion-aside-section,
+  .motion-panel-swap,
+  .motion-stagger-item,
+  .motion-notice {
+    animation: none !important;
+  }
+
+  .motion-tab-pill,
+  .motion-pressable,
+  .motion-segmented-thumb,
+  .motion-sheet,
+  .motion-meter-fill,
+  .motion-tint-shift {
+    transition-duration: 0.01ms !important;
+  }
+}

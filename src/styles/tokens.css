@@ -1,0 +1,87 @@
+/* ==========================================================================
+   Design Tokens · iOS 27 Liquid Glass & Spatial Material System
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+
+  /* Canvas & Ink */
+  --canvas: #f2f4f5;
+  --canvas-wash: radial-gradient(120% 70% at 50% -12%, rgba(16, 118, 90, 0.065) 0%, rgba(242, 244, 245, 0) 64%);
+  --ink: #111816;
+  --ink-secondary: #53605b;
+  --ink-tertiary: #7f8c87;
+
+  /* Brand Accent (Santo Domingo Pine) */
+  --accent: #0f5f49;
+  --accent-strong: #0c4d3b;
+  --accent-vivid: #128061;
+  --accent-soft: rgba(15, 95, 73, 0.09);
+  --accent-ring: rgba(18, 128, 97, 0.34);
+
+  /* Liquid Glass Materials */
+  --glass-surface: rgba(255, 255, 255, 0.78);
+  --glass-surface-strong: rgba(255, 255, 255, 0.88);
+  --glass-surface-subtle: rgba(255, 255, 255, 0.58);
+  --glass-chrome: rgba(246, 248, 249, 0.72);
+  --glass-recessed: rgba(17, 24, 22, 0.048);
+  --glass-recessed-hover: rgba(17, 24, 22, 0.075);
+
+  --glass-blur: blur(24px) saturate(185%);
+  --glass-blur-soft: blur(16px) saturate(165%);
+
+  /* Hairlines & Specular Edges */
+  --hairline: rgba(17, 24, 22, 0.08);
+  --hairline-strong: rgba(17, 24, 22, 0.13);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --specular-soft: inset 0 1px 0 rgba(255, 255, 255, 0.68);
+
+  /* Optical Elevation (ambient + contact) */
+  --shadow-card:
+    0 1px 2px rgba(17, 24, 22, 0.04),
+    0 12px 32px -12px rgba(17, 24, 22, 0.08),
+    var(--specular);
+  --shadow-floating:
+    0 2px 6px rgba(17, 24, 22, 0.06),
+    0 14px 30px -10px rgba(17, 24, 22, 0.14),
+    var(--specular);
+  --shadow-thumb:
+    0 1px 2px rgba(17, 24, 22, 0.08),
+    0 4px 10px -2px rgba(17, 24, 22, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+  /* Semantic Opportunity Levels */
+  --level-high: #0e7a59;
+  --level-high-fill: #24c08b;
+  --level-high-tint: rgba(18, 152, 108, 0.095);
+  --level-high-border: rgba(14, 122, 89, 0.2);
+
+  --level-medium: #a1660b;
+  --level-medium-fill: #eab343;
+  --level-medium-tint: rgba(219, 154, 28, 0.105);
+  --level-medium-border: rgba(161, 102, 11, 0.22);
+
+  --level-low: #b54d38;
+  --level-low-fill: #ec8770;
+  --level-low-tint: rgba(212, 92, 68, 0.095);
+  --level-low-border: rgba(181, 77, 56, 0.2);
+
+  --level-unknown: #5f6965;
+  --level-unknown-fill: #aeb7b3;
+  --level-unknown-tint: rgba(107, 117, 113, 0.085);
+  --level-unknown-border: rgba(107, 117, 113, 0.2);
+
+  /* Pin Comparison Accents */
+  --pin-a: #0e6b54;
+  --pin-a-tint: rgba(14, 107, 84, 0.09);
+  --pin-b: #1e56a8;
+  --pin-b-tint: rgba(30, 86, 168, 0.09);
+
+  /* Continuous Radii */
+  --radius-card: 24px;
+  --radius-panel: 18px;
+  --radius-control: 13px;
+  --radius-pill: 9999px;
+}

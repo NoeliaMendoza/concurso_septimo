@@ -1,24 +1,80 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Compass, Layers3, MapPin, Radar, ScanLine, WifiOff } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  ChevronDown,
+  Coffee,
+  Compass,
+  Croissant,
+  Info,
+  MapPin,
+  Pill,
+  Radar,
+  RefreshCw,
+  ScanLine,
+  ShoppingBag,
+  Utensils,
+  WifiOff,
+} from 'lucide-react'
 import { SponsorCard } from '../features/ads/SponsorCard'
 import { InstallButton } from '../features/pwa/InstallButton'
 import { analysisRadius, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
-import { categories, evaluate, zoneCenter, type CategoryId, type Point, type Zone } from '../features/radar/model'
+import { InfoPanel } from '../features/radar/InfoPanel'
+import { MobileSheet, type SheetDetent } from '../features/radar/MobileSheet'
+import {
+  categories,
+  evaluate,
+  scoreFormat,
+  zoneCenter,
+  type CategoryId,
+  type Point,
+  type Zone,
+} from '../features/radar/model'
 import { PinComparison, type PinIndex } from '../features/radar/PinComparison'
-import { catalog, osmDate, overtureRelease } from '../features/radar/sources'
 import { useZones } from '../features/radar/useZones'
 import { ZoneDetails } from '../features/radar/ZoneDetails'
 import { ZoneMap } from '../features/radar/ZoneMap'
+
+type NavSection = 'business' | 'zone' | 'comparison' | 'info'
 
 const sampleSponsor = {
   name: 'Espacio para comercios locales',
   description: 'Aquí aparecerá un anuncio de un negocio de Santo Domingo.',
 }
 
+const categoryIcons: Record<CategoryId, ReactNode> = {
+  grocery: <ShoppingBag size={14} aria-hidden="true" />,
+  pharmacy: <Pill size={14} aria-hidden="true" />,
+  restaurant: <Utensils size={14} aria-hidden="true" />,
+  bakery: <Croissant size={14} aria-hidden="true" />,
+  cafe: <Coffee size={14} aria-hidden="true" />,
+}
+
+const navItems: { id: NavSection; label: string; icon: ReactNode }[] = [
+  { id: 'business', label: 'Negocios', icon: <Compass size={16} aria-hidden="true" /> },
+  { id: 'zone', label: 'Zonas', icon: <ScanLine size={16} aria-hidden="true" /> },
+  { id: 'comparison', label: 'Comparar', icon: <MapPin size={16} aria-hidden="true" /> },
+  { id: 'info', label: 'Índice', icon: <Info size={16} aria-hidden="true" /> },
+]
+
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 64rem)').matches : true,
+  )
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 64rem)')
+    const update = () => setDesktop(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  return desktop
+}
+
 export function App() {
+  const isDesktop = useIsDesktop()
   const [category, setCategory] = useState<CategoryId>('grocery')
-  const [mode, setMode] = useState<'business' | 'zone' | 'comparison'>('business')
+  const [nav, setNav] = useState<NavSection>('business')
   const [selectedId, setSelectedId] = useState('')
   const [parishId, setParishId] = useState('')
   const [unobserved, setUnobserved] = useState<Zone>()
@@ -26,38 +82,78 @@ export function App() {
   const [pins, setPins] = useState<[Point | null, Point | null]>([null, null])
   const [activePin, setActivePin] = useState<PinIndex>(0)
   const [pinError, setPinError] = useState('')
+  const [sheetDetent, setSheetDetent] = useState<SheetDetent>('peek')
+
   const { zones, source, status, retry } = useZones(online)
   const parish = parishes.find((item) => item.properties.dpa_parroq === parishId)
-  const visibleZones = useMemo(() =>
-    parish ? zones.filter((zone) => isInParish(zoneCenter(zone), parish)) : zones,
-  [parish, zones])
-  const mapZones = useMemo(() => unobserved ? [...visibleZones, unobserved] : visibleZones, [visibleZones, unobserved])
+  const visibleZones = useMemo(
+    () => (parish ? zones.filter((zone) => isInParish(zoneCenter(zone), parish)) : zones),
+    [parish, zones],
+  )
+  const mapZones = useMemo(
+    () => (unobserved ? [...visibleZones, unobserved] : visibleZones),
+    [visibleZones, unobserved],
+  )
   const selected = mapZones.find((zone) => zone.id === selectedId)
-  const scoredZones = visibleZones.filter((zone) => evaluate(zone, category).score !== null).length
-  const comparing = mode === 'comparison'
+  const scoredZones = useMemo(
+    () => visibleZones.filter((zone) => evaluate(zone, category).score !== null).length,
+    [visibleZones, category],
+  )
+  const comparing = nav === 'comparison'
+  const activeNavIndex = navItems.findIndex((item) => item.id === nav)
+
+  const switchSection = useCallback(
+    (next: NavSection) => {
+      setNav(next)
+      if (next === 'info') {
+        setSheetDetent('half')
+      } else if (next === 'comparison') {
+        setSheetDetent(pins.some(Boolean) ? 'half' : 'peek')
+      } else if (selected) {
+        setSheetDetent('half')
+      } else {
+        setSheetDetent('peek')
+      }
+    },
+    [pins, selected],
+  )
 
   const selectZone = useCallback((id: string) => {
     setSelectedId(id)
     if (!id.startsWith('unobserved-')) setUnobserved(undefined)
+    if (id) {
+      setSheetDetent((current) => (current === 'peek' ? 'half' : current))
+    }
   }, [])
 
-  const handleMapPoint = useCallback((point: Point) => {
-    if (!comparing) {
-      if (isInCanton(point) && (!parish || isInParish(point, parish))) {
-        const cell = unobservedCell(point)
-        setUnobserved(cell)
-        setSelectedId(cell.id)
+  const handleMapPoint = useCallback(
+    (point: Point) => {
+      if (!comparing) {
+        if (isInCanton(point) && (!parish || isInParish(point, parish))) {
+          const cell = unobservedCell(point)
+          setUnobserved(cell)
+          setSelectedId(cell.id)
+          setSheetDetent((current) => (current === 'peek' ? 'half' : current))
+        }
+        return
       }
-      return
-    }
-    if (!isInCanton(point)) {
-      setPinError('Marca un punto dentro del límite del cantón Santo Domingo.')
-      return
-    }
-    setPinError('')
-    setPins((previous) => activePin === 0 ? [point, previous[1]] : [previous[0], point])
-    if (activePin === 0 && pins[1] === null) setActivePin(1)
-  }, [comparing, activePin, pins, parish])
+      if (!isInCanton(point)) {
+        setPinError('Marca un punto dentro del límite del cantón Santo Domingo.')
+        setSheetDetent('half')
+        return
+      }
+      setPinError('')
+      const nextPins: [Point | null, Point | null] =
+        activePin === 0 ? [point, pins[1]] : [pins[0], point]
+      setPins(nextPins)
+      if (activePin === 0 && pins[1] === null) {
+        setActivePin(1)
+      } else if (nextPins[0] && nextPins[1]) {
+        setSheetDetent('half')
+      }
+    },
+    [comparing, activePin, pins, parish],
+  )
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -69,124 +165,338 @@ export function App() {
     }
   }, [])
 
+  // Compute compact summary for Mobile Bottom Sheet's peek bar
+  const selectedEval = selected ? evaluate(selected, category) : null
+  const peekSummary = useMemo(() => {
+    if (nav === 'info') {
+      return { title: 'Índice y fuentes de datos', meta: source === 'supabase' ? 'Publicado' : 'Local' }
+    }
+    if (nav === 'comparison') {
+      const count = pins.filter(Boolean).length
+      return {
+        title: count === 0 ? `Toca el mapa · Ubicación ${activePin === 0 ? 'A' : 'B'}` : 'Comparar ubicaciones',
+        meta: `${count} / 2 puntos`,
+      }
+    }
+    if (selected && selectedEval) {
+      return {
+        title: selected.name,
+        meta:
+          selectedEval.score === null
+            ? 'Sin datos'
+            : `${scoreFormat.format(selectedEval.score)} · ${selectedEval.level.label}`,
+        level: selectedEval.level.id,
+      }
+    }
+    return {
+      title: 'Toca una celda en el mapa',
+      meta: `${visibleZones.length} celdas`,
+    }
+  }, [nav, source, pins, activePin, selected, selectedEval, visibleZones.length])
+
+  const mapCaption = comparing
+    ? `Toca el mapa para fijar ubicación ${activePin === 0 ? 'A' : 'B'}`
+    : `${scoredZones} de ${visibleZones.length} celdas con índice · Radio local de ${analysisRadius} m`
+
+  // Shared Sectioned Panel Content (used inside Desktop Aside AND Mobile Bottom Sheet)
+  const panelContent = (
+    <div key={nav} className="motion-panel-swap">
+      {(nav === 'business' || nav === 'zone') && (
+        <ZoneDetails
+          zones={mapZones}
+          zone={selected}
+          category={category}
+          inverse={nav === 'zone'}
+          onSelect={selectZone}
+          onSelectCategory={setCategory}
+        />
+      )}
+      {nav === 'comparison' && (
+        <PinComparison
+          pins={pins}
+          active={activePin}
+          category={category}
+          pinError={pinError}
+          onActivate={(index) => {
+            setActivePin(index)
+            setPinError('')
+          }}
+          onClear={() => {
+            setPins([null, null])
+            setActivePin(0)
+            setPinError('')
+          }}
+        />
+      )}
+      {nav === 'info' && (
+        <InfoPanel
+          source={source}
+          status={status}
+          online={online}
+          retry={retry}
+          sponsor={sampleSponsor}
+        />
+      )}
+    </div>
+  )
+
   return (
-    <>
-      <header className="site-header">
-        <div className="page-width flex items-center justify-between gap-4 py-3.5">
-          <a href="./" className="brand">
-            <span className="brand-icon"><Radar size={23} aria-hidden="true" /></span>
-            Radar SD
+    <div className="app-shell">
+      {/* ====================================================================
+          Desktop iOS 27 Floating Liquid Glass Top Navbar (>= 1024px)
+          ==================================================================== */}
+      <header className="desktop-nav motion-nav">
+        {/* Left: Brand & Live Status Pill */}
+        <div className="flex items-center gap-2.5 justify-self-start">
+          <a href="./" className="glass-pill-bar brand px-3 py-1.5 pr-4">
+            <span className="brand-icon">
+              <Radar size={17} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span>Radar SD</span>
+            <span
+              className={`status-dot ml-1 ${online && source === 'supabase' ? 'motion-live-dot' : ''}`}
+              data-tone={!online ? 'offline' : 'online'}
+              title={!online ? 'Sin conexión' : source === 'supabase' ? 'Datos publicados' : 'Catálogo local'}
+              aria-hidden="true"
+            />
           </a>
-          <div className="flex items-center gap-3">
-            <span className="header-location hidden sm:inline-flex"><MapPin size={15} aria-hidden="true" /> Santo Domingo, Ecuador</span>
+        </div>
+
+        {/* Center: Iconic iOS 27 Liquid Glass 4-Tab Pill Bar */}
+        <nav
+          className="ios-nav-tabs justify-self-center"
+          role="tablist"
+          aria-label="Secciones principales"
+          data-active={activeNavIndex}
+        >
+          <span className="ios-nav-thumb motion-tab-pill" aria-hidden="true" />
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              className="ios-nav-btn"
+              aria-selected={nav === item.id}
+              onClick={() => switchSection(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {/* Right: Parish Selector, Offline Badge & PWA Install */}
+        <div className="flex items-center gap-2 justify-self-end">
+          {!online && (
+            <span className="glass-pill-bar px-3 py-1.5 text-xs font-semibold text-[var(--level-low)]">
+              <WifiOff size={13} className="mr-1.5" aria-hidden="true" />
+              Sin conexión
+            </span>
+          )}
+          <div className="w-44">
+            <label className="sr-only" htmlFor="parish-desktop">
+              Parroquia
+            </label>
+            <div className="select-wrap">
+              <select
+                id="parish-desktop"
+                className="control-select control-select-pill"
+                value={parishId}
+                onChange={(event) => {
+                  setParishId(event.target.value)
+                  selectZone('')
+                }}
+              >
+                <option value="">Cantón completo</option>
+                {parishes.map(({ properties }) => (
+                  <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
+                    {properties.dpa_despar}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
+            </div>
+          </div>
+          <InstallButton />
+        </div>
+      </header>
+
+      {/* ====================================================================
+          Mobile Floating Top Header + Single-Row Category Strip (< 1024px)
+          ==================================================================== */}
+      <div className="mobile-top-chrome motion-nav">
+        <div className="mobile-top-row">
+          <a href="./" className="brand text-[0.95rem]">
+            <span className="brand-icon h-7 w-7 rounded-[9px]">
+              <Radar size={15} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span>Radar SD</span>
+            {!online && <WifiOff size={13} className="text-[var(--level-low)]" aria-label="Sin conexión" />}
+          </a>
+
+          <div className="flex min-w-0 items-center gap-1.5">
+            <div className="w-36 sm:w-44">
+              <label className="sr-only" htmlFor="parish-mobile">
+                Parroquia
+              </label>
+              <div className="select-wrap">
+                <select
+                  id="parish-mobile"
+                  className="control-select control-select-pill"
+                  value={parishId}
+                  onChange={(event) => {
+                    setParishId(event.target.value)
+                    selectZone('')
+                  }}
+                >
+                  <option value="">Todo el cantón</option>
+                  {parishes.map(({ properties }) => (
+                    <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
+                      {properties.dpa_despar}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="select-chevron" aria-hidden="true" />
+              </div>
+            </div>
             <InstallButton />
           </div>
         </div>
-      </header>
-      <main className="page-width pt-8 pb-8 md:pt-11">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div>
-            <h1>Mapa de oportunidades</h1>
-            <p className="intro muted mt-2">Encuentra zonas y compara dónde abrir un negocio en el cantón Santo Domingo.</p>
-          </div>
-          <div className="flex flex-wrap gap-2" aria-live="polite">
-            {!online && <span className="status-chip"><WifiOff size={14} /> Sin conexión</span>}
-            <span className="status-chip"><Layers3 size={15} /> {source === 'supabase' ? 'Catálogo y zonas publicadas' : 'Catálogo local'}</span>
-          </div>
+
+        <div
+          className="mobile-category-strip no-scrollbar"
+          role="group"
+          aria-label="Tipo de negocio en el mapa"
+        >
+          {categories.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="category-pill motion-pressable"
+              aria-pressed={category === item.id}
+              onClick={() => setCategory(item.id)}
+            >
+              {categoryIcons[item.id]}
+              <span>{item.label}</span>
+            </button>
+          ))}
         </div>
+      </div>
 
-        <div className="dashboard mt-6 grid items-start gap-5 xl:gap-6">
-          <section className="card min-w-0 overflow-hidden" aria-label="Explorar zonas comerciales">
-            <div className="map-toolbar flex flex-wrap items-end justify-between gap-3">
-              <div className="segmented" role="group" aria-label="Modo de exploración">
-                <button type="button" aria-pressed={mode === 'business'} onClick={() => setMode('business')}>
-                  <Compass size={16} aria-hidden="true" /> Por negocio
-                </button>
-                <button type="button" aria-pressed={mode === 'zone'} onClick={() => setMode('zone')}>
-                  <ScanLine size={16} aria-hidden="true" /> Por zona
-                </button>
-                <button type="button" aria-pressed={comparing} onClick={() => setMode('comparison')}>
-                  <MapPin size={16} aria-hidden="true" /> Comparar
-                </button>
-              </div>
-              <div className="map-filters flex min-w-0 flex-1 flex-wrap items-end gap-2">
-                <div className="category-control">
-                  <label className="label block mb-1" htmlFor="category">Tipo de negocio</label>
-                  <select id="category" className="control w-full" value={category} onChange={(event) => setCategory(event.target.value as CategoryId)}>
-                    {categories.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </select>
+      {/* ====================================================================
+          Main Spatial Workspace: Left Full-Height Map | Right Sectioned Aside
+          ==================================================================== */}
+      <main className="workspace">
+        <section
+          className="map-stage motion-map-section"
+          aria-label="Mapa de oportunidades comerciales"
+        >
+          {/* Desktop Floating Category Pills inside Map Top-Left */}
+          <div
+            className="floating-categories no-scrollbar motion-map-overlay"
+            role="group"
+            aria-label="Tipo de negocio en el mapa"
+          >
+            {categories.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="category-pill motion-pressable"
+                aria-pressed={category === item.id}
+                onClick={() => setCategory(item.id)}
+              >
+                {categoryIcons[item.id]}
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <ZoneMap
+            zones={mapZones}
+            parish={parish}
+            category={category}
+            selectedId={selected?.id}
+            onSelect={selectZone}
+            online={online}
+            pickingPoint={comparing}
+            onMapPoint={handleMapPoint}
+            pins={pins}
+            hideLegend={sheetDetent !== 'peek'}
+            caption={mapCaption}
+          />
+        </section>
+
+        {/* Desktop Right Sectioned Liquid Glass Aside */}
+        {isDesktop && (
+          <aside className="desktop-aside motion-aside-section" aria-label="Inspector de sección">
+            <div className="aside-card">
+              <div className="ios-scroll flex-1 p-4.5">{panelContent}</div>
+
+              {/* Compact Footer Bar inside Desktop Aside */}
+              {nav !== 'info' && (
+                <div className="border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.42)] p-3.5">
+                  {online && status === 'unavailable' && (
+                    <div className="mb-2.5 flex items-center justify-between gap-2 text-xs" role="status">
+                      <span className="muted">Sin conexión a Supabase</span>
+                      <button type="button" className="retry-btn motion-pressable" onClick={retry}>
+                        <RefreshCw size={12} aria-hidden="true" />
+                        Reintentar
+                      </button>
+                    </div>
+                  )}
+                  <SponsorCard sponsor={sampleSponsor} />
                 </div>
-                <div className="category-control">
-                  <label className="label block mb-1" htmlFor="parish">Parroquia</label>
-                  <select id="parish" className="control w-full" value={parishId} onChange={(event) => {
-                    setParishId(event.target.value)
-                    selectZone('')
-                  }}>
-                    <option value="">Cantón completo</option>
-                    {parishes.map(({ properties }) => (
-                      <option key={properties.dpa_parroq} value={properties.dpa_parroq}>{properties.dpa_despar}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+              )}
             </div>
-            <ZoneMap zones={mapZones} parish={parish} category={category} selectedId={selected?.id}
-              onSelect={selectZone} online={online} pickingPoint={comparing}
-              onMapPoint={handleMapPoint} pins={pins} />
-            <div className="map-caption muted text-sm">
-              {comparing ? (
-                <>
-                  <p role="status">Toca el mapa para marcar la <strong>ubicación {activePin === 0 ? 'A' : 'B'}</strong>.</p>
-                  {pinError && <p className="mt-1 font-semibold" role="alert">{pinError}</p>}
-                </>
-              ) : <p>{scoredZones} de {visibleZones.length} celdas con índice · Radio local de {analysisRadius} m</p>}
-            </div>
-          </section>
-
-          <div className="grid gap-4">
-            {!comparing && <ZoneDetails zones={mapZones} zone={selected} category={category} inverse={mode === 'zone'} onSelect={selectZone} />}
-            <SponsorCard sponsor={sampleSponsor} />
-          </div>
-        </div>
-
-        {comparing && (
-          <div className="mt-5">
-            <PinComparison pins={pins} active={activePin} category={category}
-              onActivate={(index) => { setActivePin(index); setPinError('') }}
-              onClear={() => { setPins([null, null]); setActivePin(0); setPinError('') }} />
-          </div>
+          </aside>
         )}
-
-        {online && status !== 'ready' && (
-          <div className="status-message mt-4 text-sm" role="status">
-            {status === 'empty' && 'Todavía no hay zonas publicadas en Supabase para el cantón. Se muestra el catálogo local.'}
-            {status === 'loading' && 'Consultando las zonas publicadas…'}
-            {status === 'unavailable' && (
-              <>
-                No se pudo actualizar desde Supabase.
-                <button type="button" className="ml-2 font-semibold underline" onClick={retry}>Reintentar</button>
-              </>
-            )}
-          </div>
-        )}
-
-        <details className="method mt-5">
-          <summary>Cómo se calcula el índice</summary>
-          <p className="muted mt-2 text-sm">
-            Para el catálogo local, el índice usa los comercios y puntos de afluencia a {analysisRadius} m del centro
-            de la celda o del pin. Divide los pesos de afluencia entre los comercios registrados del rubro más uno.
-            El índice es alto desde 4, medio desde 2 y bajo por debajo de 2. El mapa indica evidencia limitada cuando el
-            entorno tiene menos de tres comercios o dos puntos de afluencia. La población residencial se muestra como contexto.
-          </p>
-          <p className="muted mt-2 text-sm">
-            Catálogo local: {catalog.osmCount} comercios de OpenStreetMap ({osmDate || 'sin fecha disponible'})
-            {' y '}{catalog.overtureCount} de Overture Maps ({overtureRelease}). Afluencia: {catalog.places.length} puntos,
-            con {catalog.ownCount} aportes del CSV propio.
-          </p>
-          {catalog.csvError && <p className="mt-2 text-sm">{catalog.csvError}</p>}
-          {catalog.rejectedRows > 0 && <p className="mt-2 text-sm">Filas inválidas o duplicadas del CSV: {catalog.rejectedRows}.</p>}
-        </details>
       </main>
-    </>
+
+      {/* ====================================================================
+          Mobile Draggable iOS Bottom Sheet (< 1024px)
+          ==================================================================== */}
+      {!isDesktop && (
+        <MobileSheet
+          detent={sheetDetent}
+          onDetentChange={setSheetDetent}
+          peekTitle={peekSummary.title}
+          peekMeta={peekSummary.meta}
+          peekLevel={peekSummary.level}
+        >
+          {panelContent}
+          {nav !== 'info' && (
+            <div className="mt-4">
+              <SponsorCard sponsor={sampleSponsor} />
+            </div>
+          )}
+        </MobileSheet>
+      )}
+
+      {/* ====================================================================
+          Mobile Floating iOS 27 Liquid Glass Bottom Tab Bar (< 1024px)
+          ==================================================================== */}
+      <nav className="mobile-tabbar motion-tabbar" aria-label="Navegación principal">
+        <div
+          className="mobile-tabbar-grid"
+          role="tablist"
+          data-active={activeNavIndex}
+        >
+          <span className="mobile-tabbar-thumb motion-tab-pill" aria-hidden="true" />
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              className="mobile-tab-btn"
+              aria-selected={nav === item.id}
+              onClick={() => switchSection(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
   )
 }

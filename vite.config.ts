@@ -25,8 +25,8 @@ export default defineConfig({
         short_name: 'Radar SD',
         description: 'Explora oportunidades comerciales por zona en Santo Domingo.',
         lang: 'es-EC',
-        theme_color: '#103a32',
-        background_color: '#f5f7f3',
+        theme_color: '#f2f4f5',
+        background_color: '#f2f4f5',
         display: 'standalone',
         start_url: '/',
         icons: [

@@ -25,11 +25,15 @@ export function InstallButton() {
   if (!promptEvent) return null
 
   return (
-    <button type="button" className="install-button" onClick={() => {
-      setPromptEvent(null)
-      void promptEvent.prompt().catch(() => { /* The browser menu still supports installation. */ })
-    }}>
-      <Download size={16} aria-hidden="true" />
+    <button
+      type="button"
+      className="install-button motion-pressable"
+      onClick={() => {
+        setPromptEvent(null)
+        void promptEvent.prompt().catch(() => { /* The browser menu still supports installation. */ })
+      }}
+    >
+      <Download size={14} aria-hidden="true" />
       Instalar app
     </button>
   )

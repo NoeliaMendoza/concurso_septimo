@@ -43,11 +43,11 @@ export function zoneCenter({ bounds: [[south, west], [north, east]] }: Pick<Zone
 }
 
 export const levels = {
-  high: { label: 'Alta', color: '#168466', fill: '#36c895' },
-  medium: { label: 'Media', color: '#a97415', fill: '#f6c561' },
-  low: { label: 'Baja', color: '#bb6350', fill: '#f6a891' },
-  unknown: { label: 'Datos insuficientes', color: '#747c77', fill: '#c2c9c3' },
-}
+  high: { id: 'high', label: 'Alta', color: '#0e7a59', fill: '#24c08b' },
+  medium: { id: 'medium', label: 'Media', color: '#a1660b', fill: '#eab343' },
+  low: { id: 'low', label: 'Baja', color: '#b54d38', fill: '#ec8770' },
+  unknown: { id: 'unknown', label: 'Datos insuficientes', color: '#6b7571', fill: '#bcc4c0' },
+} as const
 
 export function evaluate(zone: Zone, category: CategoryId) {
   const demand = zone.attractors.reduce((total, place) => total + place.weight, 0)
@@ -56,7 +56,9 @@ export function evaluate(zone: Zone, category: CategoryId) {
     ? null
     : demand / (competitors + 1)
   const level = score === null ? levels.unknown : score >= 4 ? levels.high : score >= 2 ? levels.medium : levels.low
-  const limitedEvidence = zone.evidence !== undefined && score !== null &&
+  const limitedEvidence =
+    zone.evidence !== undefined &&
+    score !== null &&
     (zone.evidence.mappedBusinesses < 3 || zone.attractors.length < 2)
   return { demand, competitors, score, level, limitedEvidence }
 }
