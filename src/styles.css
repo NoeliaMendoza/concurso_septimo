@@ -1534,6 +1534,17 @@ summary {
   font-weight: 600;
 }
 
+/* Mobile Floating Commercial Ad above peek sheet */
+.mobile-floating-ad {
+  position: fixed;
+  left: 0.65rem;
+  right: 0.65rem;
+  bottom: calc(10.55rem + env(safe-area-inset-bottom));
+  z-index: 610;
+  max-width: 24rem;
+  margin-inline: auto;
+}
+
 /* Mobile-specific positioning adjustments for Map Overlays */
 @media (width < 64rem) {
   .floating-categories {

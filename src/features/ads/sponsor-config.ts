@@ -40,10 +40,16 @@ function safeHref(value: string | undefined) {
   }
 }
 
+const baseUrl = import.meta.env.BASE_URL ?? '/'
+
+function localAsset(path: string) {
+  return `${baseUrl}${path.replace(/^\/+/, '')}`
+}
+
 function safeMediaUrl(value: string | undefined) {
   const trimmed = cleanText(value)
   if (!trimmed) return undefined
-  if (trimmed.startsWith('/')) return trimmed
+  if (trimmed.startsWith('/')) return localAsset(trimmed)
   return safeHref(trimmed)
 }
 
@@ -78,7 +84,7 @@ export const defaultCampaigns: Sponsor[] = [
     phone: '+593 99 412 8801',
     promo: '14 días sin costo y configuración inicial incluida en Santo Domingo.',
     mediaType: 'video',
-    imageUrl: '/ads/ad-pos.jpg',
+    imageUrl: localAsset('ads/ad-pos.jpg'),
     mediaAlt: 'Punto de venta moderno en mostrador de cafetería',
     durationSec: 9,
   },
@@ -92,7 +98,7 @@ export const defaultCampaigns: Sponsor[] = [
     phone: '+593 98 730 4412',
     promo: 'Primer mes con 25% de descuento en contratos anuales para nuevos comercios.',
     mediaType: 'image',
-    imageUrl: '/ads/ad-local.jpg',
+    imageUrl: localAsset('ads/ad-local.jpg'),
     mediaAlt: 'Local comercial esquinero amplio y luminoso en avenida principal',
   },
   {
@@ -105,7 +111,7 @@ export const defaultCampaigns: Sponsor[] = [
     phone: '+593 99 205 6190',
     promo: 'Envío sin recargo en tu primer pedido mayorista desde $150.',
     mediaType: 'image',
-    imageUrl: '/ads/ad-abastos.jpg',
+    imageUrl: localAsset('ads/ad-abastos.jpg'),
     mediaAlt: 'Perchas abastecidas con productos de consumo masivo y alimentos frescos',
   },
   {
@@ -118,7 +124,7 @@ export const defaultCampaigns: Sponsor[] = [
     phone: '+593 98 511 3048',
     promo: 'Instalación técnica incluida dentro del perímetro urbano de Santo Domingo.',
     mediaType: 'video',
-    imageUrl: '/ads/ad-vitrinas.jpg',
+    imageUrl: localAsset('ads/ad-vitrinas.jpg'),
     mediaAlt: 'Vitrina refrigerada comercial de acero inoxidable y vidrio panorámico',
     durationSec: 9,
   },
@@ -132,7 +138,7 @@ export const defaultCampaigns: Sponsor[] = [
     phone: '+593 99 884 1270',
     promo: 'Asesoría financiera gratuita para apertura de primer local comercial.',
     mediaType: 'image',
-    imageUrl: '/ads/ad-credito.jpg',
+    imageUrl: localAsset('ads/ad-credito.jpg'),
     mediaAlt: 'Emprendedora local organizando vitrina de panadería artesanal',
   },
 ]
@@ -160,7 +166,7 @@ function envFeaturedCampaign(env: Record<string, string | undefined>): Sponsor |
     phone: cleanText(env.VITE_SPONSOR_PHONE),
     promo: cleanText(env.VITE_SPONSOR_PROMO),
     mediaType: parseMediaType(env.VITE_SPONSOR_MEDIA_TYPE),
-    imageUrl: imageUrl ?? '/ads/ad-pos.jpg',
+    imageUrl: imageUrl ?? localAsset('ads/ad-pos.jpg'),
     videoUrl,
     mediaAlt: cleanText(env.VITE_SPONSOR_MEDIA_ALT) ?? `Anuncio de ${resolvedName}`,
     durationSec: 9,

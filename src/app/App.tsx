@@ -53,8 +53,6 @@ type ToolView =
   | { kind: 'saved-report'; report: ZoneReport }
   | { kind: 'sponsor'; sponsor: Sponsor }
 
-const SPONSOR_DISMISSED_KEY = 'radar-sd-sponsor-dismissed'
-
 const categoryIcons: Record<CategoryId, ReactNode> = {
   grocery: <ShoppingBag size={14} aria-hidden="true" />,
   pharmacy: <Pill size={14} aria-hidden="true" />,
@@ -98,22 +96,11 @@ export function App() {
   const [pinError, setPinError] = useState('')
   const [sheetDetent, setSheetDetent] = useState<SheetDetent>('peek')
   const [tool, setTool] = useState<ToolView>()
-  const [adDismissed, setAdDismissed] = useState(() => {
-    try {
-      return window.sessionStorage.getItem(SPONSOR_DISMISSED_KEY) === '1'
-    } catch {
-      return false
-    }
-  })
+  const [adDismissed, setAdDismissed] = useState(false)
   const account = useAccount()
 
   const dismissSponsor = useCallback(() => {
     setAdDismissed(true)
-    try {
-      window.sessionStorage.setItem(SPONSOR_DISMISSED_KEY, '1')
-    } catch {
-      /* ignore storage restrictions */
-    }
   }, [])
 
   const { zones, source, status, retry } = useZones(online)
@@ -294,8 +281,7 @@ export function App() {
   // Compute compact summary for Mobile Bottom Sheet's peek bar
   const selectedEval = selected ? evaluate(selected, category) : null
   const liveAds = adSenseEnabled()
-  const showSponsor =
-    !liveAds && sponsorNetwork.enabled && sponsorNetwork.campaigns.length > 0 && !adDismissed
+  const showSponsor = sponsorNetwork.enabled && sponsorNetwork.campaigns.length > 0 && !adDismissed
   const openSponsorOffer = useCallback((sponsor: Sponsor) => {
     setTool({ kind: 'sponsor', sponsor })
   }, [])
@@ -564,7 +550,7 @@ export function App() {
             onMapPoint={handleMapPoint}
             onLocate={useDevicePoint}
             pins={pins}
-            hideLegend={sheetDetent !== 'peek'}
+            hideLegend={sheetDetent !== 'peek' || showSponsor}
             caption={mapCaption}
           />
         </section>
@@ -578,9 +564,9 @@ export function App() {
                 {adForZone && <AdSenseCard />}
               </div>
 
-              {/* Compact Footer Bar inside Desktop Aside */}
+              {/* Pinned Commercial Ad & Status Footer inside Desktop Aside */}
               {nav !== 'info' && (showSponsor || (online && status === 'unavailable')) && (
-                <div className="border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.42)] p-3">
+                <div className="shrink-0 border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.52)] p-3">
                   {online && status === 'unavailable' && (
                     <div className="mb-2.5 flex items-center justify-between gap-2 text-xs" role="status">
                       <span className="muted">Sin conexión a Supabase</span>
@@ -606,6 +592,19 @@ export function App() {
         )}
       </main>
 
+      {/* Mobile Floating Commercial Ad (immediately visible above collapsed sheet) */}
+      {!isDesktop && showSponsor && sheetDetent === 'peek' && nav !== 'info' && (
+        <div className="mobile-floating-ad motion-map-overlay">
+          <SponsorCard
+            campaigns={sponsorNetwork.campaigns}
+            rotateMs={sponsorNetwork.rotateMs}
+            onDismiss={dismissSponsor}
+            onOpenOffer={openSponsorOffer}
+            compact
+          />
+        </div>
+      )}
+
       {/* ====================================================================
           Mobile Draggable iOS Bottom Sheet (< 1024px)
           ==================================================================== */}
@@ -619,7 +618,7 @@ export function App() {
         >
           {panelContent}
           {adForZone && sheetDetent !== 'peek' && <AdSenseCard />}
-          {showSponsor && nav !== 'info' && (
+          {showSponsor && sheetDetent !== 'peek' && nav !== 'info' && (
             <div className="mt-4">
               <SponsorCard
                 campaigns={sponsorNetwork.campaigns}
