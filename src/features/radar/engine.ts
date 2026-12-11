@@ -49,7 +49,7 @@ function zoneFromEvidence(zone: Pick<Zone, 'id' | 'name' | 'bounds'>, point: Poi
 
   const competitors = Object.fromEntries(categories.map(({ id }) => [id, 0]))
   for (const business of businesses) competitors[business.category]++
-  const openStreetMap = businesses.filter(({ source }) => source === 'OpenStreetMap').length
+  const countSource = (name: Business['source']) => businesses.filter(({ source }) => source === name).length
 
   return {
     ...zone,
@@ -60,8 +60,9 @@ function zoneFromEvidence(zone: Pick<Zone, 'id' | 'name' | 'bounds'>, point: Poi
       center: point,
       radius,
       mappedBusinesses: businesses.length,
-      openStreetMap,
-      overture: businesses.length - openStreetMap,
+      openStreetMap: countSource('OpenStreetMap'),
+      overture: countSource('Overture Maps'),
+      foursquare: countSource('Foursquare'),
       businesses,
     },
   }

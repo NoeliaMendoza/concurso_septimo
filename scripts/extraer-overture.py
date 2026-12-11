@@ -14,10 +14,10 @@ RUBROS = {
     "cafe": "cafe",
     "coffee_shop": "cafe",
 }
-CONFIDENCE_MINIMUM = 0.75
+CONFIDENCE_MINIMUM = 0.5
 
 
-def extract_commerce(feature):
+def extract_commerce(feature, minimum=CONFIDENCE_MINIMUM):
     props = feature["properties"]
     taxonomy = props.get("taxonomy") or {}
     primary = taxonomy.get("primary")
@@ -30,7 +30,7 @@ def extract_commerce(feature):
     name = (props.get("names") or {}).get("primary")
     confidence = props.get("confidence") or 0
     geometry = feature["geometry"]
-    if not category or not name or confidence < CONFIDENCE_MINIMUM or geometry["type"] != "Point":
+    if not category or not name or confidence < minimum or geometry["type"] != "Point":
         return None
     if props.get("operating_status") in {"permanently_closed", "temporarily_closed"}:
         return None
@@ -51,20 +51,21 @@ def main():
     parser.add_argument("input", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--release", required=True)
+    parser.add_argument("--min-confidence", type=float, default=CONFIDENCE_MINIMUM)
     args = parser.parse_args()
 
     places = []
     with args.input.open(encoding="utf-8") as source:
         for line in source:
             record = line.strip().lstrip("\x1e")
-            if record and (place := extract_commerce(json.loads(record))):
+            if record and (place := extract_commerce(json.loads(record), args.min_confidence)):
                 places.append(place)
     if not places:
         raise SystemExit("La descarga no contiene comercios que cumplan el filtro.")
 
     document = {"release": args.release, "places": sorted(places, key=lambda place: place["id"])}
     args.output.write_text(json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print(f"{len(places)} comercios candidatos con confianza de existencia >= {CONFIDENCE_MINIMUM:.2f}.")
+    print(f"{len(places)} comercios candidatos con confianza de existencia >= {args.min_confidence:.2f}.")
 
 
 if __name__ == "__main__":

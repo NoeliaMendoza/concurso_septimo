@@ -1,6 +1,6 @@
 import { categories, evaluate, zoneCenter, type CategoryId, type Point, type Zone } from '../radar/model'
 import { estimatePopulation } from '../radar/population'
-import { osmDate, overtureRelease } from '../radar/sources'
+import { foursquareRelease, osmDate, overtureRelease } from '../radar/sources'
 import { calculateViability, type ViabilityInput } from '../viability/model'
 
 export interface SavedSearch {
@@ -23,6 +23,7 @@ export interface ZoneReport {
   population: { people: number; year: number } | null
   osmDate: string
   overtureRelease: string
+  foursquareRelease?: string
   viability?: ViabilityInput
   explanation?: { summary: string; fieldCheck: string }
 }
@@ -55,6 +56,7 @@ export async function createReport(zone: Zone, category: CategoryId): Promise<Zo
     population,
     osmDate,
     overtureRelease,
+    ...(foursquareRelease && { foursquareRelease }),
   }
 }
 

@@ -1,14 +1,15 @@
 import ownCsv from './data/afluencia.csv?raw'
 import osmJson from './data/openstreetmap.json'
+import foursquareJson from './data/foursquare.json'
 import overtureJson from './data/overture.json'
 import { distanceMeters, isInCanton } from './geography'
-import { categories, type Attractor, type CategoryId, type Point } from './model'
+import { categories, type Attractor, type BusinessSource, type CategoryId, type Point } from './model'
 
 export interface Business {
   name: string | undefined
   category: CategoryId
   point: Point
-  source: 'OpenStreetMap' | 'Overture Maps'
+  source: BusinessSource
 }
 
 export type Place = Attractor & { point: Point }
@@ -22,7 +23,7 @@ interface OsmElement {
   tags?: Record<string, string | undefined>
 }
 
-interface OverturePlace {
+interface ExtractedPlace {
   id: string
   name: string
   category: string
@@ -98,7 +99,12 @@ export function parseOwnPlaces(csv: string): { places: Place[]; rejected: number
   return { places, rejected }
 }
 
-export function loadSources(osm: { elements: OsmElement[] }, csv: string, overture: OverturePlace[] = []) {
+export function loadSources(
+  osm: { elements: OsmElement[] },
+  csv: string,
+  overture: ExtractedPlace[] = [],
+  foursquare: ExtractedPlace[] = [],
+) {
   const own = parseOwnPlaces(csv)
   const businesses: Business[] = []
   const places = [...own.places]
@@ -130,27 +136,37 @@ export function loadSources(osm: { elements: OsmElement[] }, csv: string, overtu
 
   const osmCount = businesses.length
   const categoryKeys = new Set<string>(categories.map(({ id }) => id))
-  const overtureIds = new Set<string>()
-  for (const place of overture) {
-    const [lat, lon] = place.point
-    const point: Point = [lat, lon]
-    const name = place.name.trim()
-    if (!name || !categoryKeys.has(place.category) || !Number.isFinite(lat) ||
-      !Number.isFinite(lon) || !isInCanton(point) || overtureIds.has(place.id)) continue
 
-    overtureIds.add(place.id)
-    const category = place.category as CategoryId
-    if (!duplicates(point, `${category}/${name}`, businessNames, 50)) {
-      businesses.push({ name, category, point, source: 'Overture Maps' })
+  // Fuentes complementarias: solo suman lugares que no estén ya a menos de 50 m con el mismo rubro y nombre.
+  function addExtract(extract: ExtractedPlace[], source: BusinessSource) {
+    const before = businesses.length
+    const ids = new Set<string>()
+    for (const place of extract) {
+      const [lat, lon] = place.point
+      const point: Point = [lat, lon]
+      const name = place.name.trim()
+      if (!name || !categoryKeys.has(place.category) || !Number.isFinite(lat) ||
+        !Number.isFinite(lon) || !isInCanton(point) || ids.has(place.id)) continue
+
+      ids.add(place.id)
+      const category = place.category as CategoryId
+      if (!duplicates(point, `${category}/${name}`, businessNames, 50)) {
+        businesses.push({ name, category, point, source })
+      }
     }
+    return businesses.length - before
   }
 
+  const overtureCount = addExtract(overture, 'Overture Maps')
+  const foursquareCount = addExtract(foursquare, 'Foursquare')
+
   return {
-    businesses, places, osmCount, overtureCount: businesses.length - osmCount,
+    businesses, places, osmCount, overtureCount, foursquareCount,
     ownCount: own.places.length, rejectedRows: own.rejected, csvError: own.error,
   }
 }
 
-export const catalog = loadSources(osmJson, ownCsv, overtureJson.places)
+export const catalog = loadSources(osmJson, ownCsv, overtureJson.places, foursquareJson.places)
 export const osmDate = osmJson.osm3s?.timestamp_osm_base?.slice(0, 10) ?? ''
 export const overtureRelease = overtureJson.release
+export const foursquareRelease = foursquareJson.release

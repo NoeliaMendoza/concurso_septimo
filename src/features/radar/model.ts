@@ -8,6 +8,7 @@ export const categories = [
 
 export type CategoryId = (typeof categories)[number]['id']
 export type Point = [latitude: number, longitude: number]
+export type BusinessSource = 'OpenStreetMap' | 'Overture Maps' | 'Foursquare'
 
 export interface Attractor {
   name: string
@@ -29,10 +30,11 @@ export interface Zone {
     mappedBusinesses: number
     openStreetMap: number
     overture: number
+    foursquare: number
     businesses: {
       name: string | undefined
       category: CategoryId
-      source: 'OpenStreetMap' | 'Overture Maps'
+      source: BusinessSource
       distance: number
     }[]
   }

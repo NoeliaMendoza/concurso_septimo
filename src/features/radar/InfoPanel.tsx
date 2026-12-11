@@ -3,7 +3,7 @@ import { Database, RefreshCw, SlidersHorizontal } from 'lucide-react'
 import { SponsorCard, type Sponsor } from '../ads/SponsorCard'
 import { analysisRadius } from './engine'
 import { populationSource } from './population'
-import { catalog, osmDate, overtureRelease } from './sources'
+import { catalog, foursquareRelease, osmDate, overtureRelease } from './sources'
 
 interface Props {
   source: 'osm' | 'supabase'
@@ -123,6 +123,15 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
                 </dd>
                 <p className="text-[0.68rem] text-[var(--ink-tertiary)]">{overtureRelease}</p>
               </div>
+              {foursquareRelease && (
+                <div className="rounded-xl border border-[var(--hairline)] bg-[rgba(255,255,255,0.72)] p-2.5">
+                  <dt className="text-[0.68rem] text-[var(--ink-tertiary)]">Foursquare</dt>
+                  <dd className="mt-0.5 text-base font-bold tabular-nums text-[var(--ink)]">
+                    {catalog.foursquareCount}
+                  </dd>
+                  <p className="text-[0.68rem] text-[var(--ink-tertiary)]">{foursquareRelease}</p>
+                </div>
+              )}
               <div className="rounded-xl border border-[var(--hairline)] bg-[rgba(255,255,255,0.72)] p-2.5">
                 <dt className="text-[0.68rem] text-[var(--ink-tertiary)]">Puntos de afluencia</dt>
                 <dd className="mt-0.5 text-base font-bold tabular-nums text-[var(--ink)]">
@@ -147,7 +156,8 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
             </dl>
             <p className="muted mt-3 text-xs leading-relaxed">
               Catálogo local: {catalog.osmCount} comercios de OpenStreetMap ({osmDate || 'sin fecha disponible'}) y{' '}
-              {catalog.overtureCount} de Overture Maps ({overtureRelease}). Afluencia: {catalog.places.length} puntos,
+              {catalog.overtureCount} de Overture Maps ({overtureRelease})
+              {foursquareRelease && `, ${catalog.foursquareCount} de Foursquare (${foursquareRelease})`}. Afluencia: {catalog.places.length} puntos,
               con {catalog.ownCount} aportes del CSV propio.
             </p>
             {catalog.csvError && (

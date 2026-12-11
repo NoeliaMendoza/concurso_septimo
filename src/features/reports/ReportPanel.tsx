@@ -159,7 +159,7 @@ function ReportDocument({ report, scenario }: { report: ZoneReport; scenario?: V
           </div>}
         </dl>
         {report.radius !== null && <p className="muted mt-2 text-xs">
-          Comercios y afluencia a partir de OpenStreetMap ({report.osmDate}) y del inventario local. Comercios complementarios de Overture Maps ({report.overtureRelease}).
+          Comercios y afluencia a partir de OpenStreetMap ({report.osmDate}) y del inventario local. Comercios complementarios de Overture Maps ({report.overtureRelease}){report.foursquareRelease && ` y Foursquare (${report.foursquareRelease})`}.
         </p>}
         <p className="muted mt-2 text-xs">El índice orienta la visita. Los competidores y la afluencia requieren verificación en campo.</p>
       </section>

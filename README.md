@@ -25,7 +25,7 @@ Abre la dirección que muestra Vite. En macOS o Linux usa `npm` en lugar de `npm
 
 El [límite cantonal](src/features/radar/data/canton.geojson) corresponde al DPA 2301 de la capa de 2023 del Geoportal de Gestión de Riesgos, generalizado para el visor. El filtro usa las [circunscripciones de la capa parroquial](src/features/radar/data/parroquias.geojson), que representa a la cabecera urbana en conjunto. El [catálogo OSM](src/features/radar/data/openstreetmap.json) contiene atributos seleccionados de OpenStreetMap, disponible bajo ODbL 1.0. La fecha de corte en el JSON y en la interfaz corresponde a la copia utilizada. [Capa cantonal de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_CANTONAL/FeatureServer/0) · [Capa parroquial de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_PARROQUIAL/FeatureServer/0) · [Licencia y atribución OSM](https://www.openstreetmap.org/copyright)
 
-El [extracto comercial de Overture Maps](src/features/radar/data/overture.json) conserva los candidatos con nombre, un rubro reconocido y confianza de existencia de al menos 0,75. El motor elimina duplicados del mismo rubro y nombre normalizado a menos de 50 m, con prioridad para el punto de OSM. La confianza de Overture sirve como filtro de incorporación. La operación actual de cada local requiere verificación. Los archivos de origen permanecen separados y el extracto conserva las licencias de origen. [Guía de Overture Places](https://docs.overturemaps.org/guides/places/) · [Licencias y atribución](https://docs.overturemaps.org/attribution/)
+El [extracto comercial de Overture Maps](src/features/radar/data/overture.json) conserva los candidatos con nombre, un rubro reconocido y confianza de existencia de al menos 0,5 (ajustable con `--min-confidence`). El motor elimina duplicados del mismo rubro y nombre normalizado a menos de 50 m, con prioridad para el punto de OSM. La confianza de Overture sirve como filtro de incorporación. La operación actual de cada local requiere verificación. Los archivos de origen permanecen separados y el extracto conserva las licencias de origen. [Guía de Overture Places](https://docs.overturemaps.org/guides/places/) · [Licencias y atribución](https://docs.overturemaps.org/attribution/)
 
 La capa [WorldPop Ecuador 2025](src/features/radar/data/worldpop.json) es un recorte de los conteos residenciales modelados de la versión restringida R2025A v1. Bondarenko et al. (2025), WorldPop, University of Southampton. La ficha suma los píxeles cuyo centro cae dentro del radio y redondea el resultado para mostrarlo como contexto. El índice se calcula con los registros comerciales y de afluencia. [Conjunto original de WorldPop](https://doi.org/10.5258/SOTON/WP00839) · [Licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
@@ -59,6 +59,17 @@ Para regenerar la capa residencial usa el GeoTIFF oficial de Ecuador 2025, versi
 ```powershell
 python scripts/extraer-worldpop.py ruta/al/ecu_pop_2025_CN_100m_R2025A_v1.tif src/features/radar/data/worldpop.json
 ```
+
+### Añadir Foursquare Open Source Places
+
+[Foursquare OS Places](https://huggingface.co/datasets/foursquare/fsq-os-places) completa los comercios que faltan en OSM y Overture. El conjunto está en Hugging Face con acceso controlado: inicia sesión, acepta las condiciones del conjunto y crea un token de lectura. Revisa la licencia de la versión que descargues antes de publicar. El extractor filtra Ecuador, la extensión del cantón, los lugares sin fecha de cierre y los actualizados desde 2023 (ajustable con `--refreshed-since`):
+
+```powershell
+$env:HF_TOKEN = "tu_token_de_lectura"
+python scripts/extraer-foursquare.py "hf://datasets/foursquare/fsq-os-places/release/dt=AAAA-MM-DD/places/parquet/*.parquet" src/features/radar/data/foursquare.json --release AAAA-MM-DD
+```
+
+Sustituye `AAAA-MM-DD` por la carpeta de versión más reciente del conjunto. También acepta archivos Parquet descargados en local. Requiere `duckdb`. Con el JSON vacío la app omite esta fuente. Los lugares de Foursquare se suman solo cuando no coinciden en rubro y nombre con un punto de OSM u Overture a menos de 50 m.
 
 ## Probar la PWA
 
