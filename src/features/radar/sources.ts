@@ -35,6 +35,14 @@ const shops: Record<string, CategoryId> = {
   general: 'grocery',
   supermarket: 'grocery',
   bakery: 'bakery',
+  hardware: 'hardware',
+  doityourself: 'hardware',
+  hairdresser: 'beauty',
+  beauty: 'beauty',
+  barber: 'beauty',
+  clothes: 'clothing',
+  shoes: 'clothing',
+  car_parts: 'autoparts',
 }
 
 const amenities: Record<string, CategoryId> = {

@@ -6,7 +6,10 @@ from pathlib import Path
 
 import osmium
 
-SHOPS = {"convenience", "general", "supermarket", "bakery"}
+SHOPS = {
+    "convenience", "general", "supermarket", "bakery", "hardware", "doityourself",
+    "hairdresser", "beauty", "barber", "clothes", "shoes", "car_parts",
+}
 AMENITIES = {
     "pharmacy", "restaurant", "cafe", "marketplace", "school", "college",
     "university", "hospital", "clinic", "bus_station",

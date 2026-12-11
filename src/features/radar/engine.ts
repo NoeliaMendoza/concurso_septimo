@@ -63,6 +63,7 @@ function zoneFromEvidence(zone: Pick<Zone, 'id' | 'name' | 'bounds'>, point: Poi
       openStreetMap: countSource('OpenStreetMap'),
       overture: countSource('Overture Maps'),
       foursquare: countSource('Foursquare'),
+      field: countSource('Aporte de campo'),
       businesses,
     },
   }
@@ -119,8 +120,20 @@ export function buildZones(businesses: Business[], places: Place[], radius: 300 
   return zonesFromGrid(indexEvidence(businesses, places), radius)
 }
 
-const localGrid = indexEvidence(catalog.businesses, catalog.places)
-export const localZones = zonesFromGrid(localGrid, analysisRadius)
+const catalogGrid = indexEvidence(catalog.businesses, catalog.places)
+export const localZones = zonesFromGrid(catalogGrid, analysisRadius)
+// Cuadrícula activa: el catálogo local más los aportes de campo recibidos de Supabase.
+let localGrid = catalogGrid
+
+/** Recalcula las celdas sumando los aportes de campo al catálogo y las usa para pines y celdas vacías. */
+export function applyFieldReports(businesses: Business[], places: Place[]) {
+  if (!businesses.length && !places.length) {
+    localGrid = catalogGrid
+    return localZones
+  }
+  localGrid = indexEvidence([...catalog.businesses, ...businesses], [...catalog.places, ...places])
+  return zonesFromGrid(localGrid, analysisRadius)
+}
 
 export function unobservedCell(point: Point): Zone {
   const index = cellIndex(point)

@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Calculator,
+  Car,
   ChevronDown,
   Coffee,
   Coins,
   Compass,
   Croissant,
+  Hammer,
   Info,
   MapPin,
+  MapPinPlus,
   Pill,
   Radar,
   RefreshCw,
   ScanLine,
+  Scissors,
+  Shirt,
   ShoppingBag,
   UserRound,
   Utensils,
@@ -21,6 +26,7 @@ import { AccountPanel } from '../features/accounts/AccountPanel'
 import type { SavedItem } from '../features/accounts/library'
 import { FREE_INITIAL_CREDITS, type CreditPack } from '../features/accounts/PlansPanel'
 import { useAccount } from '../features/accounts/useAccount'
+import { FieldSurvey } from '../features/field/FieldSurvey'
 import { AdSenseCard, adSenseEnabled } from '../features/ads/AdSenseCard'
 import { SponsorCard, SponsorOfferModalContent, type Sponsor } from '../features/ads/SponsorCard'
 import { useSponsors } from '../features/ads/useSponsors'
@@ -51,6 +57,7 @@ type NavSection = 'business' | 'zone' | 'comparison' | 'info'
 type ToolView =
   | { kind: 'account' }
   | { kind: 'calculator' }
+  | { kind: 'field' }
   | { kind: 'new-report'; zone: Zone; category: CategoryId }
   | { kind: 'saved-report'; report: ZoneReport }
   | { kind: 'sponsor'; sponsor: Sponsor }
@@ -61,6 +68,10 @@ const categoryIcons: Record<CategoryId, ReactNode> = {
   restaurant: <Utensils size={14} aria-hidden="true" />,
   bakery: <Croissant size={14} aria-hidden="true" />,
   cafe: <Coffee size={14} aria-hidden="true" />,
+  hardware: <Hammer size={14} aria-hidden="true" />,
+  beauty: <Scissors size={14} aria-hidden="true" />,
+  clothing: <Shirt size={14} aria-hidden="true" />,
+  autoparts: <Car size={14} aria-hidden="true" />,
 }
 
 const navItems: { id: NavSection; label: string; icon: ReactNode }[] = [
@@ -199,7 +210,7 @@ export function App() {
     setAdDismissed(true)
   }, [])
 
-  const { zones, source, status, retry } = useZones(online)
+  const { zones, source, status, retry, refresh, fieldReports } = useZones(online)
   const sponsorNetwork = useSponsors(online)
   const parishCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -366,6 +377,17 @@ export function App() {
       <button
         type="button"
         className="tool-icon motion-pressable"
+        aria-label="Aportar desde el campo"
+        title="Aportar desde el campo"
+        aria-pressed={tool?.kind === 'field'}
+        onClick={() => setTool({ kind: 'field' })}
+      >
+        <MapPinPlus size={15} aria-hidden="true" />
+      </button>
+      <span className="nav-utility-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="tool-icon motion-pressable"
         aria-label="Calculadora de viabilidad"
         title="Calculadora de viabilidad"
         aria-pressed={tool?.kind === 'calculator'}
@@ -506,6 +528,7 @@ export function App() {
           rotateMs={sponsorNetwork.rotateMs}
           onDismissSponsor={dismissSponsor}
           onOpenSponsor={openSponsorOffer}
+          fieldReports={fieldReports}
         />
       )}
     </div>
@@ -806,7 +829,9 @@ export function App() {
                 ? 'Calculadora de viabilidad'
                 : tool.kind === 'sponsor'
                   ? tool.sponsor.name
-                  : 'Informe de zona'
+                  : tool.kind === 'field'
+                    ? 'Aportar desde el campo'
+                    : 'Informe de zona'
           }
           wide={tool.kind === 'account'}
           onClose={() => setTool(undefined)}
@@ -823,6 +848,14 @@ export function App() {
           )}
           {tool.kind === 'calculator' && <ViabilityCalculator />}
           {tool.kind === 'sponsor' && <SponsorOfferModalContent sponsor={tool.sponsor} />}
+          {tool.kind === 'field' && (
+            <FieldSurvey
+              account={account}
+              online={online}
+              onSaved={refresh}
+              onOpenAccount={() => setTool({ kind: 'account' })}
+            />
+          )}
           {tool.kind === 'new-report' && (
             <ReportLoader
               zone={tool.zone}

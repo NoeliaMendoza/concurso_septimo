@@ -2,3 +2,6 @@ project_id = "radar-sd"
 
 [functions.explain-report]
 verify_jwt = false
+
+[functions.place-ratings]
+verify_jwt = false

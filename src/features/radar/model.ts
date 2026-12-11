@@ -4,16 +4,20 @@ export const categories = [
   { id: 'restaurant', label: 'Restaurantes' },
   { id: 'bakery', label: 'Panaderías' },
   { id: 'cafe', label: 'Cafeterías' },
+  { id: 'hardware', label: 'Ferreterías' },
+  { id: 'beauty', label: 'Peluquerías y belleza' },
+  { id: 'clothing', label: 'Ropa y calzado' },
+  { id: 'autoparts', label: 'Repuestos automotrices' },
 ] as const
 
 export type CategoryId = (typeof categories)[number]['id']
 export type Point = [latitude: number, longitude: number]
-export type BusinessSource = 'OpenStreetMap' | 'Overture Maps' | 'Foursquare'
+export type BusinessSource = 'OpenStreetMap' | 'Overture Maps' | 'Foursquare' | 'Aporte de campo'
 
 export interface Attractor {
   name: string
   weight: number
-  source?: 'OpenStreetMap' | 'Levantamiento propio'
+  source?: 'OpenStreetMap' | 'Levantamiento propio' | 'Aporte de campo'
   distance?: number
 }
 
@@ -31,6 +35,7 @@ export interface Zone {
     openStreetMap: number
     overture: number
     foursquare: number
+    field: number
     businesses: {
       name: string | undefined
       category: CategoryId

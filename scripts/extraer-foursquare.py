@@ -17,6 +17,10 @@ RUBROS = [
     ("bakery", ("bakery",)),
     ("cafe", ("coffee shop", "café", "cafe", "cafe, coffee, and tea house")),
     ("grocery", ("grocery store", "supermarket", "convenience store", "grocery store / supermarket")),
+    ("hardware", ("hardware store",)),
+    ("beauty", ("beauty salon", "hair salon", "barbershop", "nail salon")),
+    ("clothing", ("clothing store", "shoe store")),
+    ("autoparts", ("automotive parts", "car parts", "auto parts store", "automotive parts and accessories")),
     ("restaurant", ("restaurant",)),
 ]
 EXCLUDED = {"internet cafe"}

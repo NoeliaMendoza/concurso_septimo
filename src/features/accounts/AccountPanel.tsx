@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Bookmark, Coins, FileText, UserRound } from 'lucide-react'
+import { Bookmark, Check, Circle, Coins, Eye, EyeOff, FileText, UserRound } from 'lucide-react'
 import { categoryName } from '../reports/model'
 import { listSavedItems, type SavedItem } from './library'
 import { PlansPanel, type CreditPack } from './PlansPanel'
@@ -96,82 +96,174 @@ function AccountAccess({ account, onOpen }: { account: AccountState; onOpen: (it
   return <AccountLibrary key={account.session.user.id} account={account} onOpen={onOpen} />
 }
 
+type Mode = 'signin' | 'signup' | 'reset'
+
+const minPassword = 8
+const modeIndex: Record<Mode, number> = { signin: 0, signup: 1, reset: 0 }
+
+/** Traduce los códigos de error de Supabase Auth a mensajes que la persona pueda resolver. */
+function authMessage(error: unknown, mode: Mode) {
+  const { code, status, message } = (error ?? {}) as { code?: string; status?: number; message?: string }
+  switch (code) {
+    case 'email_address_invalid':
+      return 'Ese correo no es válido. Usa una dirección real (los dominios de prueba como example.com se rechazan).'
+    case 'email_address_not_authorized':
+      return 'El servidor de correo de prueba solo envía a miembros del equipo. Configura un SMTP propio en Supabase para registrar a cualquier persona.'
+    case 'weak_password':
+      return `La contraseña es muy débil. Usa al menos ${minPassword} caracteres y combina letras y números.`
+    case 'user_already_exists':
+    case 'email_exists':
+      return 'Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.'
+    case 'invalid_credentials':
+      return 'El correo o la contraseña no coinciden.'
+    case 'email_not_confirmed':
+      return 'Aún no confirmas tu correo. Revisa tu bandeja de entrada (y la carpeta de spam).'
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return 'Demasiados intentos seguidos. Espera unos minutos y vuelve a intentarlo.'
+    case 'signup_disabled':
+      return 'El registro de cuentas está desactivado en este momento.'
+  }
+  if (status === 0 || message === 'Failed to fetch') return 'No hay conexión con el servidor. Revisa tu internet.'
+  return mode === 'signup'
+    ? 'No se pudo crear la cuenta. Inténtalo de nuevo en unos minutos.'
+    : mode === 'reset'
+      ? 'No se pudo enviar el correo de recuperación. Inténtalo de nuevo en unos minutos.'
+      : 'No se pudo iniciar sesión. Inténtalo de nuevo en unos minutos.'
+}
+
 function AccountForm({ account }: { account: AccountState }) {
-  const [registering, setRegistering] = useState(false)
+  const [mode, setMode] = useState<Mode>('signin')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+
+  const registering = mode === 'signup'
+  const longEnough = password.length >= minPassword
+  const mixed = /[a-zA-ZÀ-ÿ]/.test(password) && /\d/.test(password)
+
+  function switchMode(next: Mode) {
+    setMode(next)
+    setError('')
+    setMessage('')
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const client = account.client
     if (!client || busy) return
-    const form = new FormData(event.currentTarget)
-    const email = String(form.get('email')).trim()
-    const password = String(form.get('password'))
+    const address = email.trim()
+    if (registering && !longEnough) {
+      setError(`La contraseña necesita al menos ${minPassword} caracteres.`)
+      return
+    }
     setBusy(true)
     setError('')
     setMessage('')
+    const redirect = new URL(window.location.pathname, window.location.origin).href
     try {
-      if (registering) {
+      if (mode === 'signup') {
         const { data, error } = await client.auth.signUp({
-          email,
-          password,
-          options: { emailRedirectTo: new URL(window.location.pathname, window.location.origin).href },
+          email: address, password, options: { emailRedirectTo: redirect },
         })
         if (error) throw error
-        if (!data.session) setMessage('Revisa tu correo para confirmar la cuenta y luego inicia sesión.')
+        // Con la protección contra enumeración, un correo ya registrado devuelve un usuario sin identidades.
+        if (data.user && data.user.identities?.length === 0) {
+          setError(authMessage({ code: 'user_already_exists' }, mode))
+        } else if (!data.session) {
+          setMessage(`Te enviamos un enlace a ${address}. Ábrelo para confirmar la cuenta y luego inicia sesión aquí.`)
+          setMode('signin')
+          setPassword('')
+        }
+      } else if (mode === 'reset') {
+        const { error } = await client.auth.resetPasswordForEmail(address, { redirectTo: redirect })
+        if (error) throw error
+        setMessage(`Si ${address} tiene una cuenta, recibirás un enlace para crear una contraseña nueva.`)
       } else {
-        const { error } = await client.auth.signInWithPassword({ email, password })
+        const { error } = await client.auth.signInWithPassword({ email: address, password })
         if (error) throw error
       }
-    } catch {
-      setError(
-        registering
-          ? 'No se pudo crear la cuenta. Revisa el correo y los requisitos de la contraseña.'
-          : 'No se pudo iniciar sesión. Revisa el correo, la contraseña y la confirmación de la cuenta.',
-      )
+    } catch (failure) {
+      setError(authMessage(failure, mode))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form className="space-y-3" onSubmit={submit}>
-      <p className="muted text-sm">Accede a tus búsquedas e informes guardados.</p>
-      <label className="block text-sm font-medium">
-        Correo electrónico
-        <input type="email" name="email" autoComplete="email" className="control-input mt-1 w-full" required />
+    <form className="space-y-3.5" onSubmit={submit} noValidate={false}>
+      {mode !== 'reset' && (
+        <div className="sub-segmented" role="tablist" aria-label="Tipo de acceso" data-count="2" data-active={modeIndex[mode]}>
+          <span className="sub-segmented-thumb motion-segmented-thumb" aria-hidden="true" />
+          <button type="button" role="tab" aria-selected={mode === 'signin'} onClick={() => switchMode('signin')}>
+            Iniciar sesión
+          </button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} onClick={() => switchMode('signup')}>
+            Crear cuenta
+          </button>
+        </div>
+      )}
+
+      <p className="muted text-sm">
+        {mode === 'signup'
+          ? 'Crea tu cuenta gratis para guardar búsquedas e informes y aportar negocios desde el campo.'
+          : mode === 'reset'
+            ? 'Escribe tu correo y te enviaremos un enlace para crear una contraseña nueva.'
+            : 'Accede a tus búsquedas, informes y aportes de campo.'}
+      </p>
+
+      <label className="block text-sm font-medium">Correo electrónico
+        <input type="email" name="email" autoComplete="email" inputMode="email" className="control-input mt-1 w-full"
+          placeholder="tucorreo@gmail.com" value={email} onChange={(event) => setEmail(event.target.value)} required />
       </label>
-      <label className="block text-sm font-medium">
-        Contraseña
-        <input
-          type="password"
-          name="password"
-          autoComplete={registering ? 'new-password' : 'current-password'}
-          className="control-input mt-1 w-full"
-          minLength={registering ? 8 : undefined}
-          required
-        />
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <button className="tool-button primary" type="submit" disabled={busy}>
-          {registering ? 'Crear cuenta' : 'Iniciar sesión'}
+
+      {mode !== 'reset' && (
+        <div>
+          <label className="block text-sm font-medium" htmlFor="account-password">Contraseña</label>
+          <div className="relative mt-1">
+            <input id="account-password" type={showPassword ? 'text' : 'password'} name="password"
+              autoComplete={registering ? 'new-password' : 'current-password'}
+              className="control-input w-full pr-10" minLength={registering ? minPassword : undefined}
+              aria-describedby={registering ? 'password-rules' : undefined}
+              value={password} onChange={(event) => setPassword(event.target.value)} required />
+            <button type="button" className="absolute inset-y-0 right-1 my-auto grid h-8 w-8 place-items-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--glass-recessed)]"
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'} aria-pressed={showPassword}
+              onClick={() => setShowPassword((previous) => !previous)}>
+              {showPassword ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+            </button>
+          </div>
+          {registering && (
+            <ul id="password-rules" className="mt-1.5 space-y-0.5 text-xs" aria-live="polite">
+              {[[longEnough, `Al menos ${minPassword} caracteres`], [mixed, 'Letras y números (recomendado)']].map(([ok, text]) => (
+                <li key={String(text)} className={`flex items-center gap-1.5 ${ok ? 'text-[var(--accent)]' : 'muted'}`}>
+                  {ok ? <Check size={12} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
+                  {text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <button className="tool-button primary w-full justify-center" type="submit" disabled={busy}>
+        {busy ? 'Un momento…' : mode === 'signup' ? 'Crear cuenta' : mode === 'reset' ? 'Enviar enlace' : 'Iniciar sesión'}
+      </button>
+
+      {mode === 'signin' && (
+        <button type="button" className="text-xs font-medium text-[var(--accent)] underline" onClick={() => switchMode('reset')}>
+          ¿Olvidaste tu contraseña?
         </button>
-        <button
-          className="tool-button"
-          type="button"
-          disabled={busy}
-          onClick={() => {
-            setRegistering((previous) => !previous)
-            setError('')
-            setMessage('')
-          }}
-        >
-          {registering ? 'Ya tengo cuenta' : 'Registrarme'}
+      )}
+      {mode === 'reset' && (
+        <button type="button" className="text-xs font-medium text-[var(--accent)] underline" onClick={() => switchMode('signin')}>
+          Volver a iniciar sesión
         </button>
-      </div>
-      {message && <p role="status" className="text-sm">{message}</p>}
+      )}
+
+      {message && <p role="status" className="rounded-xl bg-[var(--accent-soft)] p-2.5 text-sm">{message}</p>}
       {error && <p role="alert" className="tool-error">{error}</p>}
     </form>
   )

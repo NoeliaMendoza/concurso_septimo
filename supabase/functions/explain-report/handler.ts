@@ -1,4 +1,4 @@
-const rubros = ['grocery', 'pharmacy', 'restaurant', 'bakery', 'cafe']
+const rubros = ['grocery', 'pharmacy', 'restaurant', 'bakery', 'cafe', 'hardware', 'beauty', 'clothing', 'autoparts']
 const evidenceOptions = ['unknown', 'limited', 'catalog', 'published']
 const whole = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 })
 

@@ -11,6 +11,7 @@ import {
   type CategoryId,
   type Zone,
 } from './model'
+import { GoogleRatings } from './GoogleRatings'
 import { estimatePopulation, populationSource } from './population'
 
 export type LevelFilter = 'all' | 'high' | 'medium' | 'low' | 'unknown'
@@ -573,6 +574,13 @@ export function ZoneMetrics({
 
       <EvidenceSummary zone={zone} />
       {showCompetitors && <CompetitorList zone={zone} category={category} />}
+      {zone.evidence && (
+        <GoogleRatings
+          key={`${zone.evidence.center.join(',')}/${category}`}
+          center={zone.evidence.center}
+          category={category}
+        />
+      )}
     </>
   )
 }

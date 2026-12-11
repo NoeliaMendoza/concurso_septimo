@@ -109,6 +109,33 @@ Con la base vacía o sin acceso a Supabase, la app usa el catálogo local. Si pi
 
 La función valida la sesión, limita a diez intentos por cuenta y día de Ecuador, y envía a OpenAI solo el rubro y señales comerciales del informe. El modelo organiza frases verificables con las cifras calculadas y selecciona un paso de verificación en campo. El reporte admite acceso gratuito para impresión y la cuenta identifica al titular de futuros servicios de pago. [Secretos de Supabase Edge Functions](https://supabase.com/docs/guides/functions/secrets) · [Respuestas estructuradas de OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs)
 
+## Rubros
+
+El índice cubre nueve rubros: tiendas de barrio, farmacias, restaurantes, panaderías, cafeterías, ferreterías, peluquerías y belleza, ropa y calzado, y repuestos automotrices. Los extractores de OSM, Overture y Foursquare asignan cada lugar a uno de ellos. En Supabase, la [migración de rubros](supabase/migrations/20261211030000_more_categories.sql) agrega columnas opcionales `hardware_count`, `beauty_count`, `clothing_count` y `autoparts_count` a `zones`. Si una zona publicada no las tiene, ese rubro aparece con datos insuficientes.
+
+## Aportes de campo
+
+El botón **Aportar desde el campo** permite a una persona con cuenta marcar con el GPS un negocio (con su rubro) o un lugar con afluencia (con su peso). Se exige una precisión de 50 m o menos y que el punto caiga dentro del cantón. El aporte se suma al mapa de todas las personas en la siguiente consulta y la ficha lo cuenta como evidencia de campo.
+
+1. Aplica la [migración de aportes](supabase/migrations/20261211040000_field_reports.sql). Crea la tabla `field_reports` con RLS: lectura pública de los aportes visibles, escritura solo para cuentas, hasta 30 aportes por persona y día de Ecuador, y `owner_id` oculto para el público.
+2. Para moderar, cambia `status` a `rejected` desde el editor de tablas de Supabase. El aporte deja de mostrarse en la siguiente carga.
+
+## Calificaciones de Google
+
+En la ficha de zona, **Ver calificaciones en Google** consulta bajo demanda Places API (New) mediante la función [`place-ratings`](supabase/functions/place-ratings/handler.ts). Devuelve los locales del rubro en 500 m con su calificación y número de reseñas. La clave de Google queda en Supabase y la app no guarda datos de Google, como exigen sus [políticas](https://developers.google.com/maps/documentation/places/web-service/policies). Los resultados muestran la atribución «Google Maps».
+
+1. En Google Cloud, activa la facturación y **Places API (New)**, y crea una clave restringida a esa API.
+2. Aplica la [migración de cuota](supabase/migrations/20261211050000_places_quota.sql). Agrega `GOOGLE_PLACES_API_KEY` al archivo de secretos y, si quieres, `GOOGLE_PLACES_DAILY_LIMIT` (30 por defecto, unas 900 consultas al mes).
+3. Despliega la función:
+
+   ```powershell
+   npx.cmd supabase db push
+   npx.cmd supabase secrets set --env-file .env.edge.local
+   npx.cmd supabase functions deploy place-ratings
+   ```
+
+Cada consulta usa el SKU Nearby Search Enterprise, porque pide la calificación y el número de reseñas. Ese SKU incluye una cantidad gratuita mensual; revisa los [precios vigentes](https://developers.google.com/maps/billing-and-pricing/pricing) y configura un presupuesto con alertas en Google Cloud. La función se puede llamar sin cuenta; el límite diario protege el presupuesto.
+
 ## Activar Google AdSense en el sitio web
 
 1. Publica la carpeta `dist` en la raíz del dominio público que usarás para Radar SD, con HTTPS. Configura allí también las variables públicas `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` antes de compilar. Añade la dirección pública a las redirecciones de Supabase Auth. [Redirecciones en Supabase](https://supabase.com/docs/guides/auth/redirect-urls)

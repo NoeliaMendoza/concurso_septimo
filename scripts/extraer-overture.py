@@ -13,6 +13,15 @@ RUBROS = {
     "bakery": "bakery",
     "cafe": "cafe",
     "coffee_shop": "cafe",
+    "hardware_store": "hardware",
+    "beauty_salon": "beauty",
+    "hair_salon": "beauty",
+    "barber": "beauty",
+    "nail_salon": "beauty",
+    "clothing_store": "clothing",
+    "shoe_store": "clothing",
+    "auto_parts_store": "autoparts",
+    "vehicle_parts_store": "autoparts",
 }
 CONFIDENCE_MINIMUM = 0.5
 

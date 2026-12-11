@@ -14,6 +14,7 @@ interface Props {
   rotateMs?: number
   onDismissSponsor?: () => void
   onOpenSponsor?: (sponsor: Sponsor) => void
+  fieldReports?: number
 }
 
 export function InfoPanel({
@@ -25,6 +26,7 @@ export function InfoPanel({
   rotateMs,
   onDismissSponsor,
   onOpenSponsor,
+  fieldReports = 0,
 }: Props) {
   const [section, setSection] = useState<'formula' | 'sources'>('formula')
 
@@ -142,6 +144,15 @@ export function InfoPanel({
                 </dd>
                 <p className="text-[0.68rem] text-[var(--ink-tertiary)]">{overtureRelease}</p>
               </div>
+              {fieldReports > 0 && (
+                <div className="rounded-xl border border-[var(--hairline)] bg-[rgba(255,255,255,0.72)] p-2.5">
+                  <dt className="text-[0.68rem] text-[var(--ink-tertiary)]">Aportes de campo</dt>
+                  <dd className="mt-0.5 text-base font-bold tabular-nums text-[var(--ink)]">
+                    {fieldReports}
+                  </dd>
+                  <p className="text-[0.68rem] text-[var(--ink-tertiary)]">Usuarios con GPS</p>
+                </div>
+              )}
               {foursquareRelease && (
                 <div className="rounded-xl border border-[var(--hairline)] bg-[rgba(255,255,255,0.72)] p-2.5">
                   <dt className="text-[0.68rem] text-[var(--ink-tertiary)]">Foursquare</dt>
