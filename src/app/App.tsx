@@ -12,15 +12,15 @@ import {
   RefreshCw,
   ScanLine,
   ShoppingBag,
-  Utensils,
   UserRound,
+  Utensils,
   WifiOff,
 } from 'lucide-react'
 import { AccountPanel } from '../features/accounts/AccountPanel'
 import type { SavedItem } from '../features/accounts/library'
 import { useAccount } from '../features/accounts/useAccount'
-import { SponsorCard } from '../features/ads/SponsorCard'
 import { AdSenseCard, adSenseEnabled } from '../features/ads/AdSenseCard'
+import { SponsorCard } from '../features/ads/SponsorCard'
 import { InstallButton } from '../features/pwa/InstallButton'
 import { analysisRadius, analyzePoint, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
@@ -37,7 +37,7 @@ import {
 } from '../features/radar/model'
 import { PinComparison, type PinIndex } from '../features/radar/PinComparison'
 import { useZones } from '../features/radar/useZones'
-import { ZoneDetails } from '../features/radar/ZoneDetails'
+import { ParishOptions, ZoneDetails } from '../features/radar/ZoneDetails'
 import { ZoneMap } from '../features/radar/ZoneMap'
 import { ReportLoader, ReportPanel } from '../features/reports/ReportPanel'
 import type { ZoneReport } from '../features/reports/model'
@@ -102,6 +102,22 @@ export function App() {
   const account = useAccount()
 
   const { zones, source, status, retry } = useZones(online)
+  const parishCounts = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of parishes) {
+      counts.set(item.properties.dpa_parroq, 0)
+    }
+    for (const zone of zones) {
+      const center = zoneCenter(zone)
+      const owner = parishes.find((item) => isInParish(center, item))
+      if (owner) {
+        const key = owner.properties.dpa_parroq
+        counts.set(key, (counts.get(key) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [zones])
+
   const parish = parishes.find((item) => item.properties.dpa_parroq === parishId)
   const visibleZones = useMemo(
     () => (parish ? zones.filter((zone) => isInParish(zoneCenter(zone), parish)) : zones),
@@ -143,6 +159,14 @@ export function App() {
     }
   }, [])
 
+  const changeParish = useCallback(
+    (nextParishId: string) => {
+      setParishId(nextParishId)
+      selectZone('')
+    },
+    [selectZone],
+  )
+
   const handleMapPoint = useCallback(
     (point: Point) => {
       if (!comparing) {
@@ -172,21 +196,24 @@ export function App() {
     [comparing, activePin, pins, parish],
   )
 
-  const useDevicePoint = useCallback((point: Point) => {
-    if (comparing) {
-      handleMapPoint(point)
-      return
-    }
-    if (parish && !isInParish(point, parish)) setParishId('')
-    const cell = unobservedCell(point)
-    setUnobserved({
-      ...analyzePoint(point, 'Mi ubicación'),
-      id: 'unobserved-location',
-      bounds: cell.bounds,
-    })
-    selectZone('unobserved-location')
-    if (nav === 'info') setNav('business')
-  }, [comparing, handleMapPoint, nav, parish, selectZone])
+  const useDevicePoint = useCallback(
+    (point: Point) => {
+      if (comparing) {
+        handleMapPoint(point)
+        return
+      }
+      if (parish && !isInParish(point, parish)) setParishId('')
+      const cell = unobservedCell(point)
+      setUnobserved({
+        ...analyzePoint(point, 'Mi ubicación'),
+        id: 'unobserved-location',
+        bounds: cell.bounds,
+      })
+      selectZone('unobserved-location')
+      if (nav === 'info') setNav('business')
+    },
+    [comparing, handleMapPoint, nav, parish, selectZone],
+  )
 
   function openReport(zone: Zone) {
     setTool({ kind: 'new-report', zone, category })
@@ -213,14 +240,27 @@ export function App() {
   }
 
   const utilities = (
-    <div className="flex shrink-0 items-center gap-1">
-      <button type="button" className="tool-icon" aria-label="Calculadora de viabilidad"
-        title="Calculadora de viabilidad" onClick={() => setTool({ kind: 'calculator' })}>
-        <Calculator size={16} aria-hidden="true" />
+    <div className="nav-utility-capsule" role="group" aria-label="Herramientas y cuenta">
+      <button
+        type="button"
+        className="tool-icon motion-pressable"
+        aria-label="Calculadora de viabilidad"
+        title="Calculadora de viabilidad"
+        aria-pressed={tool?.kind === 'calculator'}
+        onClick={() => setTool({ kind: 'calculator' })}
+      >
+        <Calculator size={15} aria-hidden="true" />
       </button>
-      <button type="button" className="tool-icon" aria-label="Mi cuenta"
-        title="Mi cuenta" onClick={() => setTool({ kind: 'account' })}>
-        <UserRound size={16} aria-hidden="true" />
+      <span className="nav-utility-divider" aria-hidden="true" />
+      <button
+        type="button"
+        className="tool-icon motion-pressable"
+        aria-label="Mi cuenta"
+        title="Mi cuenta"
+        aria-pressed={tool?.kind === 'account'}
+        onClick={() => setTool({ kind: 'account' })}
+      >
+        <UserRound size={15} aria-hidden="true" />
       </button>
     </div>
   )
@@ -238,8 +278,13 @@ export function App() {
   // Compute compact summary for Mobile Bottom Sheet's peek bar
   const selectedEval = selected ? evaluate(selected, category) : null
   const liveAds = adSenseEnabled()
-  const adForZone = liveAds && online && (nav === 'business' || nav === 'zone') &&
-    selectedEval !== null && selectedEval.score !== null
+  const adForZone =
+    liveAds &&
+    online &&
+    (nav === 'business' || nav === 'zone') &&
+    selectedEval !== null &&
+    selectedEval.score !== null
+
   const peekSummary = useMemo(() => {
     if (nav === 'info') {
       return { title: 'Índice y fuentes de datos', meta: source === 'supabase' ? 'Publicado' : 'Local' }
@@ -271,15 +316,19 @@ export function App() {
     ? `Toca el mapa para fijar ubicación ${activePin === 0 ? 'A' : 'B'}`
     : `${scoredZones} de ${visibleZones.length} celdas con índice · Radio local de ${analysisRadius} m`
 
-  // Shared Sectioned Panel Content (used inside Desktop Aside AND Mobile Bottom Sheet)
+  // Shared Sectioned Panel Content (used inside Desktop Aside OR Mobile Bottom Sheet)
   const panelContent = (
     <div key={nav} className="motion-panel-swap">
       {(nav === 'business' || nav === 'zone') && (
         <ZoneDetails
           zones={mapZones}
+          totalZones={zones.length}
           zone={selected}
           category={category}
           inverse={nav === 'zone'}
+          parishId={parishId}
+          parishCounts={parishCounts}
+          onParishChange={changeParish}
           onSelect={selectZone}
           onSelectCategory={setCategory}
           onReport={openReport}
@@ -291,7 +340,6 @@ export function App() {
           active={activePin}
           category={category}
           pinError={pinError}
-          onReport={openReport}
           onActivate={(index) => {
             setActivePin(index)
             setPinError('')
@@ -301,6 +349,7 @@ export function App() {
             setActivePin(0)
             setPinError('')
           }}
+          onReport={openReport}
         />
       )}
       {nav === 'info' && (
@@ -360,7 +409,7 @@ export function App() {
           ))}
         </nav>
 
-        {/* Right: Parish Selector, Offline Badge & PWA Install */}
+        {/* Right: Parish Selector, Install & Tools (Calculator / Account) */}
         <div className="flex items-center gap-2 justify-self-end">
           {!online && (
             <span className="glass-pill-bar px-3 py-1.5 text-xs font-semibold text-[var(--level-low)]">
@@ -377,17 +426,13 @@ export function App() {
                 id="parish-desktop"
                 className="control-select control-select-pill"
                 value={parishId}
-                onChange={(event) => {
-                  setParishId(event.target.value)
-                  selectZone('')
-                }}
+                onChange={(event) => changeParish(event.target.value)}
               >
-                <option value="">Cantón completo</option>
-                {parishes.map(({ properties }) => (
-                  <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
-                    {properties.dpa_despar}
-                  </option>
-                ))}
+                <ParishOptions
+                  parishCounts={parishCounts}
+                  totalZones={zones.length}
+                  allLabel="Cantón completo"
+                />
               </select>
               <ChevronDown size={14} className="select-chevron" aria-hidden="true" />
             </div>
@@ -402,16 +447,16 @@ export function App() {
           ==================================================================== */}
       <div className="mobile-top-chrome motion-nav">
         <div className="mobile-top-row">
-          <a href="./" className="brand text-[0.95rem]">
+          <a href="./" className="brand text-[0.92rem]">
             <span className="brand-icon h-7 w-7 rounded-[9px]">
               <Radar size={15} strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <span>Radar SD</span>
+            <span className="hidden xs:inline sm:inline">Radar SD</span>
             {!online && <WifiOff size={13} className="text-[var(--level-low)]" aria-label="Sin conexión" />}
           </a>
 
-          <div className="flex min-w-0 items-center gap-1.5">
-            <div className="w-36 sm:w-44">
+          <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
+            <div className="min-w-0 flex-1 max-w-[11rem]">
               <label className="sr-only" htmlFor="parish-mobile">
                 Parroquia
               </label>
@@ -420,17 +465,13 @@ export function App() {
                   id="parish-mobile"
                   className="control-select control-select-pill"
                   value={parishId}
-                  onChange={(event) => {
-                    setParishId(event.target.value)
-                    selectZone('')
-                  }}
+                  onChange={(event) => changeParish(event.target.value)}
                 >
-                  <option value="">Todo el cantón</option>
-                  {parishes.map(({ properties }) => (
-                    <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
-                      {properties.dpa_despar}
-                    </option>
-                  ))}
+                  <ParishOptions
+                    parishCounts={parishCounts}
+                    totalZones={zones.length}
+                    allLabel="Todo el cantón"
+                  />
                 </select>
                 <ChevronDown size={13} className="select-chevron" aria-hidden="true" />
               </div>
@@ -579,18 +620,38 @@ export function App() {
           ))}
         </div>
       </nav>
+
+      {/* ====================================================================
+          iOS 27 Liquid Glass Tool Dialog (Calculator, Account, Reports)
+          ==================================================================== */}
       {tool && (
         <ToolDialog
-          title={tool.kind === 'account' ? 'Mi cuenta' : tool.kind === 'calculator' ? 'Calculadora de viabilidad' : 'Informe de zona'}
+          title={
+            tool.kind === 'account'
+              ? 'Mi cuenta'
+              : tool.kind === 'calculator'
+                ? 'Calculadora de viabilidad'
+                : 'Informe de zona'
+          }
           onClose={() => setTool(undefined)}
         >
           {tool.kind === 'account' && <AccountPanel account={account} onOpen={openSaved} />}
           {tool.kind === 'calculator' && <ViabilityCalculator />}
           {tool.kind === 'new-report' && (
-            <ReportLoader zone={tool.zone} category={tool.category} account={account} onOpenSaved={openSaved} />
+            <ReportLoader
+              zone={tool.zone}
+              category={tool.category}
+              account={account}
+              onOpenSaved={openSaved}
+            />
           )}
           {tool.kind === 'saved-report' && (
-            <ReportPanel key={tool.report.createdAt} initial={tool.report} account={account} onOpenSaved={openSaved} />
+            <ReportPanel
+              key={tool.report.createdAt}
+              initial={tool.report}
+              account={account}
+              onOpenSaved={openSaved}
+            />
           )}
         </ToolDialog>
       )}

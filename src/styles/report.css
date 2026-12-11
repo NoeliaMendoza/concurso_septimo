@@ -1,82 +1,291 @@
-.tool-icon,
+/* ==========================================================================
+   Tools, Calculator, Account & Printable Report · iOS 27 Liquid Glass
+   ========================================================================== */
+
+/* Unified Floating Glass Utility Capsule in Navbar (Calculator + Account) */
+.nav-utility-capsule {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: var(--glass-blur-soft);
+  -webkit-backdrop-filter: var(--glass-blur-soft);
+  box-shadow:
+    0 1px 4px rgba(17, 24, 22, 0.06),
+    var(--specular);
+  overflow: hidden;
+}
+
+.nav-utility-divider {
+  width: 1px;
+  height: 1.15rem;
+  background: var(--hairline);
+}
+
+.tool-icon {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+}
+
+.tool-icon:hover {
+  background: rgba(17, 24, 22, 0.055);
+  color: var(--ink);
+}
+
+.tool-icon[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* Tactile iOS 27 Action Buttons */
 .tool-button {
   display: inline-flex;
   align-items: center;
-  gap: .45rem;
-  min-height: 2.35rem;
-  padding: .4rem .75rem;
-  border: 1px solid var(--hairline);
-  border-radius: .75rem;
-  background: white;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.38rem 0.88rem;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow:
+    0 1px 2px rgba(17, 24, 22, 0.04),
+    var(--specular);
   color: var(--ink);
-  font-size: .83rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  transition:
+    transform var(--dur-tap) var(--ease-spring),
+    background-color var(--dur-micro) var(--ease-ios),
+    border-color var(--dur-micro) var(--ease-ios),
+    box-shadow var(--dur-micro) var(--ease-ios);
 }
 
-.tool-icon { justify-content: center; width: 2.25rem; padding: .4rem; }
-.tool-button.primary { background: #0e604b; color: #fff; border-color: #0e604b; }
-.tool-icon:hover, .tool-button:hover { border-color: var(--accent-vivid); }
-.tool-button:disabled { opacity: .65; cursor: wait; }
-.tool-error { color: #9d311e; font-size: .85rem; }
-.tool-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.tool-button:hover {
+  background: #ffffff;
+  border-color: rgba(15, 95, 73, 0.3);
+}
+
+.tool-button:active {
+  transform: scale(0.97);
+}
+
+.tool-button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow:
+    0 3px 10px rgba(15, 95, 73, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.tool-button.primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.tool-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.tool-error {
+  color: var(--level-low);
+  font-size: 0.83rem;
+  font-weight: 500;
+}
+
+.tool-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Liquid Glass Modal Dialog (Calculator, Account, Report) */
+@keyframes dialog-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
 
 .tool-dialog {
   position: fixed;
   inset: 0;
   width: min(calc(100% - 1.5rem), 43rem);
-  max-height: min(calc(100dvh - 1.5rem), 50rem);
+  max-height: min(calc(100dvh - 1.5rem), 52rem);
   margin: auto;
+  padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--hairline);
-  border-radius: 1.15rem;
-  background: #f7faf8;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 26px;
+  background: rgba(246, 248, 248, 0.9);
+  backdrop-filter: blur(30px) saturate(200%);
+  -webkit-backdrop-filter: blur(30px) saturate(200%);
   color: var(--ink);
-  box-shadow: 0 20px 60px #102f2540;
+  box-shadow:
+    0 24px 64px -16px rgba(17, 24, 22, 0.28),
+    var(--specular);
+  animation: dialog-enter 320ms var(--ease-spring) both;
 }
 
-.tool-dialog::backdrop { background: #11282064; }
+.tool-dialog::backdrop {
+  background: rgba(17, 24, 22, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
 .tool-dialog-header {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: .85rem 1rem;
+  padding: 0.9rem 1.15rem;
   border-bottom: 1px solid var(--hairline);
-  background: #f7faf8;
+  background: rgba(246, 248, 248, 0.84);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
-.tool-dialog-header h2 { font-size: 1.1rem; font-weight: 750; }
-.tool-dialog-content { padding: 1rem; }
-.report-option > summary { font-size: .9rem; font-weight: 650; }
-.report-document { padding: 1rem; border: 1px solid var(--hairline); border-radius: .85rem; background: #fff; }
-.report-heading { padding-bottom: .8rem; border-bottom: 1px solid var(--hairline); }
-.report-heading h3 { font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 750; overflow-wrap: anywhere; }
-.report-document section { margin-top: 1rem; }
-.report-document h4 { font-size: 1rem; font-weight: 700; }
-.report-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-.report-metrics div { padding: .55rem; border: 1px solid var(--hairline); border-radius: .5rem; overflow-wrap: anywhere; }
-.report-metrics dt { font-size: .72rem; }
-.report-metrics dd { font-weight: 700; font-variant-numeric: tabular-nums; }
-.report-print { display: none; }
 
-.map-location-button { max-width: 9rem; }
-.map-location-status {
-  max-width: 13rem;
-  padding: .38rem .55rem;
-  border-radius: .55rem;
+.tool-dialog-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.024em;
   color: var(--ink);
-  background: #fff;
-  box-shadow: 0 1px 7px #102f2526;
-  font-size: .72rem;
 }
 
-@page { size: A4; margin: 16mm; }
+.tool-dialog-header .tool-button {
+  width: 2.15rem;
+  height: 2.15rem;
+  min-height: 2.15rem;
+  padding: 0;
+}
+
+.tool-dialog-content {
+  padding: 1.15rem;
+}
+
+.report-option > summary {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.report-document {
+  padding: 1.15rem;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--specular-soft);
+}
+
+.report-heading {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.report-heading h3 {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 3.6vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.report-document section {
+  margin-top: 1.05rem;
+}
+
+.report-document h4 {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.report-metrics div {
+  padding: 0.68rem 0.78rem;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  overflow-wrap: anywhere;
+}
+
+.report-metrics dt {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.report-metrics dd {
+  margin-top: 0.16rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.report-print {
+  display: none;
+}
+
+/* Geolocation Map Controls */
+.map-location-button {
+  max-width: 12rem;
+}
+
+.map-location-status {
+  max-width: 13.5rem;
+  padding: 0.42rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 13px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--shadow-floating);
+  font-size: 0.72rem;
+  font-weight: 550;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-dialog {
+    animation: none !important;
+  }
+}
+
+/* Print Layout for Zone Reports (preserved 100%) */
+@page {
+  size: A4;
+  margin: 16mm;
+}
 
 @media print {
-  html:has(.report-print), body:has(.report-print) {
+  html:has(.report-print),
+  body:has(.report-print) {
     width: auto;
     min-width: 0;
     height: auto;
@@ -85,11 +294,37 @@
     color: #111;
   }
 
-  body:has(.report-print) > :not(.report-print) { display: none !important; }
-  .report-print { display: block; color: #111; }
-  .report-print .report-document { border: none; border-radius: 0; padding: 0; }
-  .report-print .report-metrics div, .report-print .report-heading { border-color: #aaa; }
-  .report-print .report-document section { break-inside: avoid; }
-  .report-print .report-document h4 { break-after: avoid; }
-  .report-print .muted { color: #333; }
+  body:has(.report-print) > :not(.report-print) {
+    display: none !important;
+  }
+
+  .report-print {
+    display: block;
+    color: #111;
+  }
+
+  .report-print .report-document {
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .report-print .report-metrics div,
+  .report-print .report-heading {
+    border-color: #aaa;
+  }
+
+  .report-print .report-document section {
+    break-inside: avoid;
+  }
+
+  .report-print .report-document h4 {
+    break-after: avoid;
+  }
+
+  .report-print .muted {
+    color: #333;
+  }
 }

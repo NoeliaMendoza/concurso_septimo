@@ -1,6 +1,7 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, MapPin, Users } from 'lucide-react'
 import { useAnimatedNumber } from '../../lib/useAnimatedNumber'
+import { parishes } from './geography'
 import {
   categories,
   evaluate,
@@ -12,23 +13,160 @@ import {
 } from './model'
 import { estimatePopulation, populationSource } from './population'
 
+export type LevelFilter = 'all' | 'high' | 'medium' | 'low' | 'unknown'
+
 interface Props {
   zones: Zone[]
+  totalZones: number
   zone: Zone | undefined
   category: CategoryId
   inverse: boolean
+  parishId: string
+  parishCounts: Map<string, number>
+  onParishChange: (parishId: string) => void
   onSelect: (id: string) => void
   onSelectCategory?: (id: CategoryId) => void
   onReport: (zone: Zone) => void
 }
 
 type DetailSection = 'main' | 'competitors' | 'attractors'
+type SourceFilter = 'all' | 'OpenStreetMap' | 'Overture Maps'
+
 const SCORE_SCALE_MAX = 6
 
-export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelectCategory, onReport }: Props) {
+const levelGroupTitles: Record<Exclude<LevelFilter, 'all'>, string> = {
+  high: 'Oportunidad alta',
+  medium: 'Oportunidad media',
+  low: 'Oportunidad baja',
+  unknown: 'Datos insuficientes',
+}
+
+export function ParishOptions({
+  parishCounts,
+  totalZones,
+  allLabel,
+}: {
+  parishCounts: Map<string, number>
+  totalZones: number
+  allLabel: string
+}) {
+  const withRecords = parishes.filter(
+    ({ properties }) => (parishCounts.get(properties.dpa_parroq) ?? 0) > 0,
+  )
+  const withoutRecords = parishes.filter(
+    ({ properties }) => (parishCounts.get(properties.dpa_parroq) ?? 0) === 0,
+  )
+
+  return (
+    <>
+      <option value="">
+        {allLabel} ({totalZones})
+      </option>
+      {withRecords.length > 0 && (
+        <optgroup label={`Con registros (${withRecords.length})`}>
+          {withRecords.map(({ properties }) => (
+            <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
+              {properties.dpa_despar} ({parishCounts.get(properties.dpa_parroq) ?? 0})
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {withoutRecords.length > 0 && (
+        <optgroup label={`Sin registros (${withoutRecords.length})`}>
+          {withoutRecords.map(({ properties }) => (
+            <option key={properties.dpa_parroq} value={properties.dpa_parroq}>
+              {properties.dpa_despar}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  )
+}
+
+export function ZoneDetails({
+  zones,
+  totalZones,
+  zone,
+  category,
+  inverse,
+  parishId,
+  parishCounts,
+  onParishChange,
+  onSelect,
+  onSelectCategory,
+  onReport,
+}: Props) {
   const [section, setSection] = useState<DetailSection>('main')
+  const [levelFilter, setLevelFilter] = useState<LevelFilter>('all')
+
+  // Evaluate each visible zone once for nested filtering & sectioning
+  const evaluatedZones = useMemo(
+    () =>
+      zones.map((item) => ({
+        zone: item,
+        eval: evaluate(item, category),
+      })),
+    [zones, category],
+  )
+
+  const levelCounts = useMemo(() => {
+    const counts = { high: 0, medium: 0, low: 0, unknown: 0 }
+    for (const entry of evaluatedZones) {
+      counts[entry.eval.level.id]++
+    }
+    return counts
+  }, [evaluatedZones])
+
+  const filteredEntries = useMemo(() => {
+    const list =
+      levelFilter === 'all'
+        ? evaluatedZones
+        : evaluatedZones.filter((entry) => entry.eval.level.id === levelFilter)
+
+    return [...list].sort((a, b) => {
+      const scoreA = a.eval.score ?? -1
+      const scoreB = b.eval.score ?? -1
+      return scoreB - scoreA || a.zone.name.localeCompare(b.zone.name, 'es')
+    })
+  }, [evaluatedZones, levelFilter])
+
+  // Build compact optgroups so the Zone select is never an ungrouped giant list
+  const zoneGroups = useMemo(() => {
+    if (levelFilter === 'all') {
+      const order: Exclude<LevelFilter, 'all'>[] = ['high', 'medium', 'low', 'unknown']
+      return order
+        .map((levelId) => {
+          const items = filteredEntries.filter((entry) => entry.eval.level.id === levelId)
+          return {
+            label: `${levelGroupTitles[levelId]} (${items.length})`,
+            items,
+          }
+        })
+        .filter((group) => group.items.length > 0)
+    }
+
+    if (levelFilter === 'unknown') {
+      const named = filteredEntries.filter((entry) => !entry.zone.name.startsWith('Celda '))
+      const coded = filteredEntries.filter((entry) => entry.zone.name.startsWith('Celda '))
+      return [
+        { label: `Sectores con nombre (${named.length})`, items: named },
+        { label: `Celdas por código (${coded.length})`, items: coded },
+      ].filter((group) => group.items.length > 0)
+    }
+
+    const solid = filteredEntries.filter((entry) => !entry.eval.limitedEvidence)
+    const limited = filteredEntries.filter((entry) => entry.eval.limitedEvidence)
+    return [
+      { label: `Evidencia sólida (${solid.length})`, items: solid },
+      { label: `Evidencia limitada (${limited.length})`, items: limited },
+    ].filter((group) => group.items.length > 0)
+  }, [filteredEntries, levelFilter])
+
+  const selectedInFiltered = Boolean(zone && filteredEntries.some((entry) => entry.zone.id === zone.id))
+  const currentIndex = zone ? filteredEntries.findIndex((entry) => entry.zone.id === zone.id) : -1
+
   const ranking = zone && inverse ? rankCategories(zone) : []
-  const currentIndex = zone ? zones.findIndex((item) => item.id === zone.id) : -1
   const nearbyCompetitors = zone?.evidence?.businesses.filter((item) => item.category === category) ?? []
   const showCompetitorsTab = !inverse && Boolean(zone?.evidence)
   const activeSection: DetailSection =
@@ -46,9 +184,10 @@ export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelect
       : '1'
 
   const stepZone = (delta: number) => {
-    if (!zones.length) return
-    const nextIndex = currentIndex < 0 ? 0 : (currentIndex + delta + zones.length) % zones.length
-    onSelect(zones[nextIndex].id)
+    if (!filteredEntries.length) return
+    const nextIndex =
+      currentIndex < 0 ? 0 : (currentIndex + delta + filteredEntries.length) % filteredEntries.length
+    onSelect(filteredEntries[nextIndex].zone.id)
   }
 
   return (
@@ -68,68 +207,134 @@ export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelect
         </div>
         {currentIndex >= 0 && (
           <span className="shrink-0 rounded-full bg-[var(--glass-recessed)] px-2.5 py-1 text-[0.71rem] font-semibold tabular-nums text-[var(--ink-secondary)]">
-            {currentIndex + 1} / {zones.length}
+            {currentIndex + 1} / {filteredEntries.length}
           </span>
         )}
       </div>
 
       {zone && (
-        <button type="button" className="tool-button self-start" onClick={() => onReport(zone)}>
-          <FileText size={16} aria-hidden="true" /> Ver informe
+        <button
+          type="button"
+          className="tool-button motion-pressable self-start"
+          onClick={() => onReport(zone)}
+        >
+          <FileText size={15} aria-hidden="true" />
+          <span>Ver informe</span>
         </button>
       )}
 
-      {/* Zone Picker + Prev/Next Stepper */}
-      <div>
-        <label className="sr-only" htmlFor="zone">
-          Zona del mapa
-        </label>
-        <div className="zone-picker-row">
-          <div className="select-wrap">
+      {/* Nested Cascading Data Picker: Parroquia -> Nivel -> Zona (Sectioned) */}
+      <div className="nested-picker" role="group" aria-label="Selector anidado de ubicación">
+        <div className="nested-picker-row">
+          <div className="nested-cell">
+            <label className="nested-cell-label" htmlFor="nested-parish">
+              1 · Parroquia
+            </label>
+            <select
+              id="nested-parish"
+              className="nested-select"
+              value={parishId}
+              onChange={(event) => {
+                setLevelFilter('all')
+                onParishChange(event.target.value)
+              }}
+            >
+              <ParishOptions
+                parishCounts={parishCounts}
+                totalZones={totalZones}
+                allLabel="Cantón completo"
+              />
+            </select>
+            <ChevronDown size={13} className="nested-chevron" aria-hidden="true" />
+          </div>
+
+          <div className="nested-cell">
+            <label className="nested-cell-label" htmlFor="nested-level">
+              2 · Oportunidad
+            </label>
+            <select
+              id="nested-level"
+              className="nested-select"
+              value={levelFilter}
+              onChange={(event) => setLevelFilter(event.target.value as LevelFilter)}
+            >
+              <option value="all">Todas ({evaluatedZones.length})</option>
+              <option value="high" disabled={levelCounts.high === 0}>
+                Alta ({levelCounts.high})
+              </option>
+              <option value="medium" disabled={levelCounts.medium === 0}>
+                Media ({levelCounts.medium})
+              </option>
+              <option value="low" disabled={levelCounts.low === 0}>
+                Baja ({levelCounts.low})
+              </option>
+              <option value="unknown" disabled={levelCounts.unknown === 0}>
+                Sin datos ({levelCounts.unknown})
+              </option>
+            </select>
+            <ChevronDown size={13} className="nested-chevron" aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="nested-zone-bar">
+          <div className="nested-cell">
+            <label className="nested-cell-label" htmlFor="zone">
+              3 · Zona ({filteredEntries.length})
+            </label>
             <select
               id="zone"
-              className="control-select"
+              className="nested-select"
               value={zone?.id ?? ''}
               onChange={(event) => onSelect(event.target.value)}
-              disabled={!zones.length}
+              disabled={!filteredEntries.length && !zone}
             >
-              <option value="">Selecciona una zona</option>
-              {zones.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
+              <option value="">Selecciona una zona…</option>
+              {zone && !selectedInFiltered && (
+                <optgroup label="Selección actual">
+                  <option value={zone.id}>{zone.name}</option>
+                </optgroup>
+              )}
+              {zoneGroups.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.items.map(({ zone: item, eval: itemEval }) => (
+                    <option key={item.id} value={item.id}>
+                      {itemEval.score === null
+                        ? item.name
+                        : `${item.name} · ${scoreFormat.format(itemEval.score)}`}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
-            <ChevronDown size={15} className="select-chevron" aria-hidden="true" />
+            <ChevronDown size={13} className="nested-chevron" aria-hidden="true" />
           </div>
-          {zones.length > 1 && (
-            <>
-              <button
-                type="button"
-                className="stepper-btn motion-pressable"
-                aria-label="Zona anterior"
-                title="Zona anterior"
-                onClick={() => stepZone(-1)}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="stepper-btn motion-pressable"
-                aria-label="Siguiente zona"
-                title="Siguiente zona"
-                onClick={() => stepZone(1)}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </>
-          )}
+
+          <button
+            type="button"
+            className="nested-stepper motion-pressable"
+            aria-label="Zona anterior"
+            title="Zona anterior"
+            disabled={filteredEntries.length <= 1}
+            onClick={() => stepZone(-1)}
+          >
+            <ChevronLeft size={15} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="nested-stepper motion-pressable"
+            aria-label="Siguiente zona"
+            title="Siguiente zona"
+            disabled={filteredEntries.length <= 1}
+            onClick={() => stepZone(1)}
+          >
+            <ChevronRight size={15} aria-hidden="true" />
+          </button>
         </div>
       </div>
 
       {!zone ? (
         <p className="motion-panel-swap rounded-2xl border border-dashed border-[var(--hairline-strong)] bg-[rgba(255,255,255,0.45)] p-4 text-sm text-[var(--ink-secondary)]">
-          Toca una celda en el mapa o elige una zona arriba para explorar su índice, evidencia comercial y puntos de afluencia.
+          Toca una celda en el mapa o filtra por parroquia y oportunidad arriba para ver su índice y evidencia comercial.
         </p>
       ) : (
         <>
@@ -450,6 +655,8 @@ function CompetitorList({
   category: CategoryId
   expanded?: boolean
 }) {
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
+
   if (!zone.evidence) return null
   const nearby = zone.evidence.businesses.filter((item) => item.category === category)
 
@@ -461,43 +668,81 @@ function CompetitorList({
     )
   }
 
-  const list = (
-    <ul className="attraction-list mt-2">
-      {nearby.map((item, index) => (
-        <li key={`${item.name ?? 'sin-nombre'}-${index}`} className="flex items-center justify-between gap-3">
-          <div className="min-w-0 break-words">
-            <span className="font-medium text-[var(--ink)]">{item.name ?? 'Comercio sin nombre'}</span>
-            <small className="mt-0.5 block text-[0.71rem] font-normal text-[var(--ink-tertiary)]">
-              {item.source} · {Math.round(item.distance)} m
-            </small>
-          </div>
-          {item.name && (
-            <a
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--glass-recessed)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name} Santo Domingo Ecuador`)}`}
-              aria-label={`Buscar ${item.name} en Google Maps`}
-              title="Buscar en Google Maps"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={13} aria-hidden="true" />
-            </a>
-          )}
-        </li>
-      ))}
-    </ul>
+  const osmCount = nearby.filter((item) => item.source === 'OpenStreetMap').length
+  const overtureCount = nearby.length - osmCount
+  const hasBothSources = osmCount > 0 && overtureCount > 0
+  const activeSource: SourceFilter = hasBothSources ? sourceFilter : 'all'
+  const visible =
+    activeSource === 'all' ? nearby : nearby.filter((item) => item.source === activeSource)
+
+  const content = (
+    <div>
+      {hasBothSources && (
+        <div className="source-filter-strip" role="group" aria-label="Filtrar locales por fuente">
+          <button
+            type="button"
+            className="source-filter-pill motion-pressable"
+            aria-pressed={activeSource === 'all'}
+            onClick={() => setSourceFilter('all')}
+          >
+            Todos ({nearby.length})
+          </button>
+          <button
+            type="button"
+            className="source-filter-pill motion-pressable"
+            aria-pressed={activeSource === 'OpenStreetMap'}
+            onClick={() => setSourceFilter('OpenStreetMap')}
+          >
+            OSM ({osmCount})
+          </button>
+          <button
+            type="button"
+            className="source-filter-pill motion-pressable"
+            aria-pressed={activeSource === 'Overture Maps'}
+            onClick={() => setSourceFilter('Overture Maps')}
+          >
+            Overture ({overtureCount})
+          </button>
+        </div>
+      )}
+
+      <ul className="attraction-list">
+        {visible.map((item, index) => (
+          <li key={`${item.name ?? 'sin-nombre'}-${index}`} className="flex items-center justify-between gap-3">
+            <div className="min-w-0 break-words">
+              <span className="font-medium text-[var(--ink)]">{item.name ?? 'Comercio sin nombre'}</span>
+              <small className="mt-0.5 block text-[0.71rem] font-normal text-[var(--ink-tertiary)]">
+                {item.source} · {Math.round(item.distance)} m
+              </small>
+            </div>
+            {item.name && (
+              <a
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--glass-recessed)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name} Santo Domingo Ecuador`)}`}
+                aria-label={`Buscar ${item.name} en Google Maps`}
+                title="Buscar en Google Maps"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 
   if (expanded) {
-    return <div>{list}</div>
+    return content
   }
 
   return (
     <details className="mt-3.5">
-      <summary className="text-[0.82rem] font-semibold text-[var(--ink)]">
+      <summary className="mb-2 text-[0.82rem] font-semibold text-[var(--ink)]">
         Competidores registrados ({nearby.length})
       </summary>
-      {list}
+      {content}
     </details>
   )
 }
