@@ -20,6 +20,7 @@ import { AccountPanel } from '../features/accounts/AccountPanel'
 import type { SavedItem } from '../features/accounts/library'
 import { useAccount } from '../features/accounts/useAccount'
 import { SponsorCard } from '../features/ads/SponsorCard'
+import { AdSenseCard, adSenseEnabled } from '../features/ads/AdSenseCard'
 import { InstallButton } from '../features/pwa/InstallButton'
 import { analysisRadius, analyzePoint, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
@@ -236,6 +237,9 @@ export function App() {
 
   // Compute compact summary for Mobile Bottom Sheet's peek bar
   const selectedEval = selected ? evaluate(selected, category) : null
+  const liveAds = adSenseEnabled()
+  const adForZone = liveAds && online && (nav === 'business' || nav === 'zone') &&
+    selectedEval !== null && selectedEval.score !== null
   const peekSummary = useMemo(() => {
     if (nav === 'info') {
       return { title: 'Índice y fuentes de datos', meta: source === 'supabase' ? 'Publicado' : 'Local' }
@@ -305,7 +309,7 @@ export function App() {
           status={status}
           online={online}
           retry={retry}
-          sponsor={sampleSponsor}
+          sponsor={liveAds ? undefined : sampleSponsor}
         />
       )}
     </div>
@@ -504,10 +508,13 @@ export function App() {
         {isDesktop && (
           <aside className="desktop-aside motion-aside-section" aria-label="Inspector de sección">
             <div className="aside-card">
-              <div className="ios-scroll flex-1 p-4.5">{panelContent}</div>
+              <div className="ios-scroll flex-1 p-4.5">
+                {panelContent}
+                {adForZone && <AdSenseCard />}
+              </div>
 
               {/* Compact Footer Bar inside Desktop Aside */}
-              {nav !== 'info' && (
+              {nav !== 'info' && (!liveAds || (online && status === 'unavailable')) && (
                 <div className="border-t border-[var(--hairline)] bg-[rgba(255,255,255,0.42)] p-3.5">
                   {online && status === 'unavailable' && (
                     <div className="mb-2.5 flex items-center justify-between gap-2 text-xs" role="status">
@@ -518,7 +525,7 @@ export function App() {
                       </button>
                     </div>
                   )}
-                  <SponsorCard sponsor={sampleSponsor} />
+                  {!liveAds && <SponsorCard sponsor={sampleSponsor} />}
                 </div>
               )}
             </div>
@@ -538,7 +545,8 @@ export function App() {
           peekLevel={peekSummary.level}
         >
           {panelContent}
-          {nav !== 'info' && (
+          {adForZone && sheetDetent !== 'peek' && <AdSenseCard />}
+          {!liveAds && nav !== 'info' && (
             <div className="mt-4">
               <SponsorCard sponsor={sampleSponsor} />
             </div>

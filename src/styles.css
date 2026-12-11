@@ -45,6 +45,21 @@ summary {
   color: var(--ink-secondary);
 }
 
+.adsense-card {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--hairline);
+}
+
+.adsense-card .adsbygoogle {
+  display: block;
+  min-height: 65px;
+  max-width: 100%;
+  margin-top: .4rem;
+}
+
+.adsense-card:has(ins[data-ad-status="unfilled"]) { display: none; }
+
 .label {
   color: var(--ink-tertiary);
   font-size: 0.68rem;

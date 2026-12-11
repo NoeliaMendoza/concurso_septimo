@@ -1,7 +1,20 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { adsTxt } from './src/features/ads/adsense-config'
+
+function adsTxtFile(): Plugin {
+  let content: string | undefined
+  return {
+    name: 'radar-ads-txt',
+    apply: 'build',
+    configResolved(config) { content = adsTxt(config.env.VITE_ADSENSE_CLIENT) },
+    generateBundle() {
+      if (content) this.emitFile({ type: 'asset', fileName: 'ads.txt', source: content })
+    },
+  }
+}
 
 export default defineConfig({
   build: {
@@ -17,6 +30,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    adsTxtFile(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {

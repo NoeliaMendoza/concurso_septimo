@@ -10,7 +10,7 @@ interface Props {
   status: 'ready' | 'loading' | 'empty' | 'unavailable'
   online: boolean
   retry: () => void
-  sponsor: Sponsor
+  sponsor?: Sponsor
 }
 
 export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
@@ -97,7 +97,7 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
             </div>
           </div>
 
-          <SponsorCard sponsor={sponsor} />
+          {sponsor && <SponsorCard sponsor={sponsor} />}
         </div>
       ) : (
         <div key="sources" className="motion-panel-swap grid gap-3">
@@ -176,9 +176,10 @@ export function InfoPanel({ source, status, online, retry, sponsor }: Props) {
             </div>
           )}
 
-          <SponsorCard sponsor={sponsor} />
+          {sponsor && <SponsorCard sponsor={sponsor} />}
         </div>
       )}
+      <a className="muted self-start text-xs underline" href={`${import.meta.env.BASE_URL}privacidad.html`}>Privacidad</a>
     </section>
   )
 }

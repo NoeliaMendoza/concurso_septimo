@@ -98,6 +98,15 @@ Con la base vacía o sin acceso a Supabase, la app usa el catálogo local. Si pi
 
 La función valida la sesión, limita a diez intentos por cuenta y día de Ecuador, y envía a OpenAI solo el rubro y señales comerciales del informe. El modelo organiza frases verificables con las cifras calculadas y selecciona un paso de verificación en campo. El reporte admite acceso gratuito para impresión y la cuenta identifica al titular de futuros servicios de pago. [Secretos de Supabase Edge Functions](https://supabase.com/docs/guides/functions/secrets) · [Respuestas estructuradas de OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs)
 
+## Activar Google AdSense en el sitio web
+
+1. Publica la carpeta `dist` en la raíz del dominio público que usarás para Radar SD, con HTTPS. Configura allí también las variables públicas `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` antes de compilar. Añade la dirección pública a las redirecciones de Supabase Auth. [Redirecciones en Supabase](https://supabase.com/docs/guides/auth/redirect-urls)
+2. Añade el sitio en AdSense y configura `VITE_ADSENSE_CLIENT` con el identificador `ca-pub-…`. La compilación genera `dist/ads.txt` con dicho editor. Comprueba que se pueda abrir en `https://tu-dominio/ads.txt` y solicita la revisión del sitio en AdSense. El sitio debe llegar al estado **Listo** para servir anuncios. [Conectar el sitio a AdSense](https://support.google.com/adsense/answer/7584263)
+3. Crea un bloque **Display adaptable** y copia su identificador a `VITE_ADSENSE_SLOT`. Pon en `VITE_ADSENSE_HOST` el nombre exacto del anfitrión de producción, incluido `www` si se usa, sin protocolo ni ruta. Vuelve a ejecutar `npm.cmd run build` y publica la compilación. [Crear un bloque display](https://support.google.com/adsense/answer/9274025)
+4. Usa el bloque manual para mantener la publicidad dentro de la ficha de la zona. Si activas los **anuncios automáticos** en AdSense, Google puede añadir otras ubicaciones. Ajusta la configuración de privacidad y consentimiento que corresponda a la audiencia del sitio desde **Privacidad y mensajes**. [Políticas de ubicación de anuncios](https://support.google.com/adsense/answer/1346295) · [Consentimiento de AdSense](https://support.google.com/adsense/answer/13554116)
+
+Radar SD solicita como máximo un anuncio display por carga de página, cuando una ficha con índice está visible y el bloque tiene espacio. Los informes imprimibles, las cuentas, la calculadora y la vista de comparación conservan su flujo sin anuncios display. El menú **Índice** enlaza al [aviso de privacidad](public/privacidad.html). [Divulgaciones de privacidad de Google](https://support.google.com/publisherpolicies/answer/10437794)
+
 ## Estructura
 
 | Ruta | Responsabilidad |
