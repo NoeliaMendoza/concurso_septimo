@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-import { Building2, Crosshair, LocateFixed, Minus, Plus, WifiOff } from 'lucide-react'
+import { Building2, Crosshair, LocateFixed, Minus, Navigation, Plus, WifiOff } from 'lucide-react'
 import { pinRadius } from './engine'
-import { canton, cantonBounds, type Parish } from './geography'
+import { canton, cantonBounds, isInCanton, type Parish } from './geography'
 import { evaluate, levels, scoreFormat, type CategoryId, type Point, type Zone } from './model'
 
 const cityCenter: L.LatLngTuple = [-0.253, -79.177]
@@ -17,6 +17,7 @@ interface Props {
   online: boolean
   pickingPoint: boolean
   onMapPoint: (point: Point) => void
+  onLocate: (point: Point) => void
   pins: [Point | null, Point | null]
   hideLegend?: boolean
   caption?: string
@@ -37,6 +38,7 @@ export function ZoneMap({
   online,
   pickingPoint,
   onMapPoint,
+  onLocate,
   pins,
   hideLegend = false,
   caption,
@@ -45,6 +47,40 @@ export function ZoneMap({
   const mapRef = useRef<L.Map | null>(null)
   const cells = useRef(new Map<string, L.Rectangle>())
   const [tilesFailed, setTilesFailed] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [locationNotice, setLocationNotice] = useState('')
+  const [devicePoint, setDevicePoint] = useState<{ point: Point; accuracy: number }>()
+  const locateCallback = useRef(onLocate)
+
+  useEffect(() => { locateCallback.current = onLocate }, [onLocate])
+
+  function locate() {
+    if (!navigator.geolocation || !window.isSecureContext) {
+      setLocationNotice('La ubicación está disponible en HTTPS o localhost.')
+      return
+    }
+    setLocating(true)
+    setLocationNotice('')
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      const map = mapRef.current
+      if (!map) return
+      const point: Point = [coords.latitude, coords.longitude]
+      setLocating(false)
+      if (!isInCanton(point)) {
+        setLocationNotice('Tu ubicación aproximada está fuera del cantón Santo Domingo.')
+        return
+      }
+      setDevicePoint({ point, accuracy: coords.accuracy })
+      setLocationNotice(`Precisión aproximada: ${Math.ceil(coords.accuracy)} m.`)
+      locateCallback.current(point)
+    }, (error) => {
+      if (!mapRef.current) return
+      setLocating(false)
+      setLocationNotice(error.code === error.PERMISSION_DENIED
+        ? 'Activa el permiso de ubicación en tu navegador.'
+        : 'No se pudo obtener la ubicación. Intenta de nuevo.')
+    }, { timeout: 10_000, maximumAge: 30_000 })
+  }
 
   useEffect(() => {
     if (!container.current) return
@@ -205,6 +241,16 @@ export function ZoneMap({
 
   useEffect(() => {
     const map = mapRef.current
+    if (!map || !devicePoint) return
+    const mark = L.circleMarker(devicePoint.point, {
+      radius: 7, color: '#fff', weight: 2, fillColor: '#1662c7', fillOpacity: 1, interactive: false,
+    }).addTo(map)
+    map.stop().setView(devicePoint.point, Math.max(map.getZoom(), 15), { animate: false })
+    return () => { mark.remove() }
+  }, [devicePoint])
+
+  useEffect(() => {
+    const map = mapRef.current
     if (!map) return
     const marks = L.layerGroup().addTo(map)
 
@@ -324,6 +370,14 @@ export function ZoneMap({
             <Building2 size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
+
+        <button type="button" aria-label="Usar mi ubicación" title="Usar mi ubicación"
+          className="map-location-button map-center-action motion-pressable" disabled={locating}
+          onClick={locate}>
+          <Navigation size={15} aria-hidden="true" />
+          {locating ? 'Localizando…' : 'Usar mi ubicación'}
+        </button>
+        {locationNotice && <p className="map-location-status" role="status">{locationNotice}</p>}
 
         {pickingPoint && (
           <button

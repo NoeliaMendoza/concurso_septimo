@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  Calculator,
   ChevronDown,
   Coffee,
   Compass,
@@ -12,11 +13,15 @@ import {
   ScanLine,
   ShoppingBag,
   Utensils,
+  UserRound,
   WifiOff,
 } from 'lucide-react'
+import { AccountPanel } from '../features/accounts/AccountPanel'
+import type { SavedItem } from '../features/accounts/library'
+import { useAccount } from '../features/accounts/useAccount'
 import { SponsorCard } from '../features/ads/SponsorCard'
 import { InstallButton } from '../features/pwa/InstallButton'
-import { analysisRadius, unobservedCell } from '../features/radar/engine'
+import { analysisRadius, analyzePoint, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
 import { InfoPanel } from '../features/radar/InfoPanel'
 import { MobileSheet, type SheetDetent } from '../features/radar/MobileSheet'
@@ -33,8 +38,17 @@ import { PinComparison, type PinIndex } from '../features/radar/PinComparison'
 import { useZones } from '../features/radar/useZones'
 import { ZoneDetails } from '../features/radar/ZoneDetails'
 import { ZoneMap } from '../features/radar/ZoneMap'
+import { ReportLoader, ReportPanel } from '../features/reports/ReportPanel'
+import type { ZoneReport } from '../features/reports/model'
+import { ViabilityCalculator } from '../features/viability/ViabilityCalculator'
+import { ToolDialog } from './ToolDialog'
 
 type NavSection = 'business' | 'zone' | 'comparison' | 'info'
+type ToolView =
+  | { kind: 'account' }
+  | { kind: 'calculator' }
+  | { kind: 'new-report'; zone: Zone; category: CategoryId }
+  | { kind: 'saved-report'; report: ZoneReport }
 
 const sampleSponsor = {
   name: 'Espacio para comercios locales',
@@ -83,6 +97,8 @@ export function App() {
   const [activePin, setActivePin] = useState<PinIndex>(0)
   const [pinError, setPinError] = useState('')
   const [sheetDetent, setSheetDetent] = useState<SheetDetent>('peek')
+  const [tool, setTool] = useState<ToolView>()
+  const account = useAccount()
 
   const { zones, source, status, retry } = useZones(online)
   const parish = parishes.find((item) => item.properties.dpa_parroq === parishId)
@@ -155,6 +171,59 @@ export function App() {
     [comparing, activePin, pins, parish],
   )
 
+  const useDevicePoint = useCallback((point: Point) => {
+    if (comparing) {
+      handleMapPoint(point)
+      return
+    }
+    if (parish && !isInParish(point, parish)) setParishId('')
+    const cell = unobservedCell(point)
+    setUnobserved({
+      ...analyzePoint(point, 'Mi ubicación'),
+      id: 'unobserved-location',
+      bounds: cell.bounds,
+    })
+    selectZone('unobserved-location')
+    if (nav === 'info') setNav('business')
+  }, [comparing, handleMapPoint, nav, parish, selectZone])
+
+  function openReport(zone: Zone) {
+    setTool({ kind: 'new-report', zone, category })
+  }
+
+  function openSaved(item: SavedItem) {
+    if (item.kind === 'report') {
+      setTool({ kind: 'saved-report', report: item.payload })
+      return
+    }
+    const search = item.payload
+    const existing = zones.find((zone) => zone.id === search.zoneId)
+    setCategory(search.category)
+    setParishId('')
+    setNav('business')
+    if (existing) {
+      selectZone(existing.id)
+    } else {
+      const cell = unobservedCell(search.point)
+      setUnobserved({ ...analyzePoint(search.point, search.name), id: cell.id, bounds: cell.bounds })
+      selectZone(cell.id)
+    }
+    setTool(undefined)
+  }
+
+  const utilities = (
+    <div className="flex shrink-0 items-center gap-1">
+      <button type="button" className="tool-icon" aria-label="Calculadora de viabilidad"
+        title="Calculadora de viabilidad" onClick={() => setTool({ kind: 'calculator' })}>
+        <Calculator size={16} aria-hidden="true" />
+      </button>
+      <button type="button" className="tool-icon" aria-label="Mi cuenta"
+        title="Mi cuenta" onClick={() => setTool({ kind: 'account' })}>
+        <UserRound size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
+
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
     window.addEventListener('online', update)
@@ -209,6 +278,7 @@ export function App() {
           inverse={nav === 'zone'}
           onSelect={selectZone}
           onSelectCategory={setCategory}
+          onReport={openReport}
         />
       )}
       {nav === 'comparison' && (
@@ -217,6 +287,7 @@ export function App() {
           active={activePin}
           category={category}
           pinError={pinError}
+          onReport={openReport}
           onActivate={(index) => {
             setActivePin(index)
             setPinError('')
@@ -318,6 +389,7 @@ export function App() {
             </div>
           </div>
           <InstallButton />
+          {utilities}
         </div>
       </header>
 
@@ -360,6 +432,7 @@ export function App() {
               </div>
             </div>
             <InstallButton />
+            {utilities}
           </div>
         </div>
 
@@ -420,6 +493,7 @@ export function App() {
             online={online}
             pickingPoint={comparing}
             onMapPoint={handleMapPoint}
+            onLocate={useDevicePoint}
             pins={pins}
             hideLegend={sheetDetent !== 'peek'}
             caption={mapCaption}
@@ -497,6 +571,21 @@ export function App() {
           ))}
         </div>
       </nav>
+      {tool && (
+        <ToolDialog
+          title={tool.kind === 'account' ? 'Mi cuenta' : tool.kind === 'calculator' ? 'Calculadora de viabilidad' : 'Informe de zona'}
+          onClose={() => setTool(undefined)}
+        >
+          {tool.kind === 'account' && <AccountPanel account={account} onOpen={openSaved} />}
+          {tool.kind === 'calculator' && <ViabilityCalculator />}
+          {tool.kind === 'new-report' && (
+            <ReportLoader zone={tool.zone} category={tool.category} account={account} onOpenSaved={openSaved} />
+          )}
+          {tool.kind === 'saved-report' && (
+            <ReportPanel key={tool.report.createdAt} initial={tool.report} account={account} onOpenSaved={openSaved} />
+          )}
+        </ToolDialog>
+      )}
     </div>
   )
 }

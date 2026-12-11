@@ -78,6 +78,26 @@ Abre la URL que muestra Vite y espera a que se registre el *service worker*. El 
 
 Con la base vacía o sin acceso a Supabase, la app usa el catálogo local. Si pierde conexión después de recibir zonas publicadas, conserva la consulta en memoria mientras la página siga abierta. El comparador utiliza siempre el catálogo local porque necesita las coordenadas individuales de los lugares.
 
+## Informes, cuentas y viabilidad
+
+- Selecciona una zona o abre la ficha de un pin y pulsa **Ver informe**. **Imprimir o guardar PDF** abre el diálogo del navegador con un diseño A4 dedicado al informe.
+- Usa **Usar mi ubicación** para analizar el punto actual o marcar el pin activo en la comparación. El navegador requiere HTTPS o localhost y permiso de ubicación. [Geolocalización en MDN](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/getCurrentPosition)
+- La **Calculadora de viabilidad** usa el margen por venta, que es la venta promedio menos su costo variable. Divide los costos fijos del mes por ese margen para obtener el volumen de equilibrio y redondea hacia arriba. La recuperación de la inversión inicial se calcula a partir del resultado mensual estimado cuando es positivo. Puedes agregar el escenario al informe. [Punto de equilibrio en OpenStax](https://openstax.org/books/principles-managerial-accounting/pages/3-2-calculate-a-break-even-point-in-units-and-dollars)
+
+### Activar cuentas e IA en Supabase
+
+1. Aplica la [migración de cuentas y cuota](supabase/migrations/20261211020000_saved_items_and_ai_quota.sql), además de las anteriores. Configura el proveedor de correo en **Authentication** y añade las URL de la app, incluida la de localhost para desarrollo, a las redirecciones permitidas. **Mi cuenta** permite crear una cuenta, iniciar sesión y abrir búsquedas e informes. RLS limita cada biblioteca a su titular. [Autenticación por contraseña](https://supabase.com/docs/guides/auth/passwords) · [Redirecciones](https://supabase.com/docs/guides/auth/redirect-urls)
+2. Crea un archivo local ignorado por Git, por ejemplo `.env.edge.local`, con el secreto `OPENAI_API_KEY`. Puedes agregar `OPENAI_REPORT_MODEL` para cambiar el modelo y `RADAR_ALLOWED_ORIGINS` con los orígenes de producción y desarrollo separados por comas. Las claves del proveedor se quedan en Supabase Edge Functions.
+3. Con la CLI de Supabase autenticada y vinculada al proyecto, ejecuta:
+
+   ```powershell
+   npx.cmd supabase db push
+   npx.cmd supabase secrets set --env-file .env.edge.local
+   npx.cmd supabase functions deploy explain-report
+   ```
+
+La función valida la sesión, limita a diez intentos por cuenta y día de Ecuador, y envía a OpenAI solo el rubro y señales comerciales del informe. El modelo organiza frases verificables con las cifras calculadas y selecciona un paso de verificación en campo. El reporte admite acceso gratuito para impresión y la cuenta identifica al titular de futuros servicios de pago. [Secretos de Supabase Edge Functions](https://supabase.com/docs/guides/functions/secrets) · [Respuestas estructuradas de OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs)
+
 ## Estructura
 
 | Ruta | Responsabilidad |

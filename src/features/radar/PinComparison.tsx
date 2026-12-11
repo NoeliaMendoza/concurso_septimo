@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { LocateFixed, RotateCcw } from 'lucide-react'
+import { FileText, LocateFixed, RotateCcw } from 'lucide-react'
 import { analyzePoint, pinRadius } from './engine'
-import { evaluate, scoreFormat, type CategoryId, type Point } from './model'
+import { evaluate, scoreFormat, type CategoryId, type Point, type Zone } from './model'
 import { osmDate, overtureRelease } from './sources'
 import { AttractionList, ZoneMetrics } from './ZoneDetails'
 
@@ -15,6 +15,7 @@ interface Props {
   pinError?: string
   onActivate: (index: PinIndex) => void
   onClear: () => void
+  onReport: (zone: Zone) => void
 }
 
 const names = ['Ubicación A', 'Ubicación B']
@@ -24,7 +25,7 @@ const sectionIndex: Record<CompareSection, string> = {
   pinB: '2',
 }
 
-export function PinComparison({ pins, active, category, pinError, onActivate, onClear }: Props) {
+export function PinComparison({ pins, active, category, pinError, onActivate, onClear, onReport }: Props) {
   const [section, setSection] = useState<CompareSection>('summary')
   const [rents, setRents] = useState<[string, string]>(['', ''])
 
@@ -62,6 +63,9 @@ export function PinComparison({ pins, active, category, pinError, onActivate, on
           Coordenadas: {pin.map((coordinate) => coordinate.toFixed(5)).join(', ')}
         </p>
         <ZoneMetrics zone={zone} category={category} />
+        <button type="button" className="tool-button mt-3" onClick={() => onReport(zone)}>
+          <FileText size={16} aria-hidden="true" /> Ver informe
+        </button>
 
         <label htmlFor={`rent-${index}`} className="label mt-4 block">
           Arriendo mensual (USD)

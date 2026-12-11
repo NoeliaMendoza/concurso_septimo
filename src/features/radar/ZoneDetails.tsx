@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, MapPin, Users } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, MapPin, Users } from 'lucide-react'
 import { useAnimatedNumber } from '../../lib/useAnimatedNumber'
 import {
   categories,
@@ -19,12 +19,13 @@ interface Props {
   inverse: boolean
   onSelect: (id: string) => void
   onSelectCategory?: (id: CategoryId) => void
+  onReport: (zone: Zone) => void
 }
 
 type DetailSection = 'main' | 'competitors' | 'attractors'
 const SCORE_SCALE_MAX = 6
 
-export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelectCategory }: Props) {
+export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelectCategory, onReport }: Props) {
   const [section, setSection] = useState<DetailSection>('main')
   const ranking = zone && inverse ? rankCategories(zone) : []
   const currentIndex = zone ? zones.findIndex((item) => item.id === zone.id) : -1
@@ -71,6 +72,12 @@ export function ZoneDetails({ zones, zone, category, inverse, onSelect, onSelect
           </span>
         )}
       </div>
+
+      {zone && (
+        <button type="button" className="tool-button self-start" onClick={() => onReport(zone)}>
+          <FileText size={16} aria-hidden="true" /> Ver informe
+        </button>
+      )}
 
       {/* Zone Picker + Prev/Next Stepper */}
       <div>
