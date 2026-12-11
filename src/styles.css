@@ -886,38 +886,6 @@ summary {
   cursor: default;
 }
 
-/* Source Filter Pills inside Competitor List */
-.source-filter-strip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-bottom: 0.6rem;
-}
-
-.source-filter-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.24rem 0.62rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.65);
-  color: var(--ink-secondary);
-  font-size: 0.73rem;
-  font-weight: 600;
-}
-
-.source-filter-pill:hover {
-  background: #ffffff;
-  color: var(--ink);
-}
-
-.source-filter-pill[aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: rgba(15, 95, 73, 0.28);
-  color: var(--accent);
-}
-
 .select-wrap {
   position: relative;
   flex: 1;

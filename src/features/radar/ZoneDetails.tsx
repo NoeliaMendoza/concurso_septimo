@@ -30,7 +30,6 @@ interface Props {
 }
 
 type DetailSection = 'main' | 'competitors' | 'attractors'
-type SourceFilter = 'all' | 'OpenStreetMap' | 'Overture Maps'
 
 const SCORE_SCALE_MAX = 6
 
@@ -569,8 +568,7 @@ function EvidenceSummary({ zone }: { zone: Zone }) {
         </span>
       </div>
       <p className="muted leading-relaxed">
-        {evidence.mappedBusinesses} comercios de todos los rubros ({evidence.openStreetMap} OSM,{' '}
-        {evidence.overture} Overture) · {zone.attractors.length} puntos de afluencia.
+        {evidence.mappedBusinesses} comercios de todos los rubros · {zone.attractors.length} puntos de afluencia.
       </p>
       {missing.length > 0 && (
         <p className="font-medium text-[var(--level-medium)]">
@@ -655,8 +653,6 @@ function CompetitorList({
   category: CategoryId
   expanded?: boolean
 }) {
-  const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all')
-
   if (!zone.evidence) return null
   const nearby = zone.evidence.businesses.filter((item) => item.category === category)
 
@@ -668,69 +664,31 @@ function CompetitorList({
     )
   }
 
-  const osmCount = nearby.filter((item) => item.source === 'OpenStreetMap').length
-  const overtureCount = nearby.length - osmCount
-  const hasBothSources = osmCount > 0 && overtureCount > 0
-  const activeSource: SourceFilter = hasBothSources ? sourceFilter : 'all'
-  const visible =
-    activeSource === 'all' ? nearby : nearby.filter((item) => item.source === activeSource)
-
   const content = (
-    <div>
-      {hasBothSources && (
-        <div className="source-filter-strip" role="group" aria-label="Filtrar locales por fuente">
-          <button
-            type="button"
-            className="source-filter-pill motion-pressable"
-            aria-pressed={activeSource === 'all'}
-            onClick={() => setSourceFilter('all')}
-          >
-            Todos ({nearby.length})
-          </button>
-          <button
-            type="button"
-            className="source-filter-pill motion-pressable"
-            aria-pressed={activeSource === 'OpenStreetMap'}
-            onClick={() => setSourceFilter('OpenStreetMap')}
-          >
-            OSM ({osmCount})
-          </button>
-          <button
-            type="button"
-            className="source-filter-pill motion-pressable"
-            aria-pressed={activeSource === 'Overture Maps'}
-            onClick={() => setSourceFilter('Overture Maps')}
-          >
-            Overture ({overtureCount})
-          </button>
-        </div>
-      )}
-
-      <ul className="attraction-list">
-        {visible.map((item, index) => (
-          <li key={`${item.name ?? 'sin-nombre'}-${index}`} className="flex items-center justify-between gap-3">
-            <div className="min-w-0 break-words">
-              <span className="font-medium text-[var(--ink)]">{item.name ?? 'Comercio sin nombre'}</span>
-              <small className="mt-0.5 block text-[0.71rem] font-normal text-[var(--ink-tertiary)]">
-                {item.source} · {Math.round(item.distance)} m
-              </small>
-            </div>
-            {item.name && (
-              <a
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--glass-recessed)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name} Santo Domingo Ecuador`)}`}
-                aria-label={`Buscar ${item.name} en Google Maps`}
-                title="Buscar en Google Maps"
-                target="_blank"
-                rel="noreferrer"
-              >
-                <ExternalLink size={13} aria-hidden="true" />
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="attraction-list">
+      {nearby.map((item, index) => (
+        <li key={`${item.name ?? 'sin-nombre'}-${index}`} className="flex items-center justify-between gap-3">
+          <div className="min-w-0 break-words">
+            <span className="font-medium text-[var(--ink)]">{item.name ?? 'Comercio sin nombre'}</span>
+            <small className="mt-0.5 block text-[0.71rem] font-normal text-[var(--ink-tertiary)]">
+              {Math.round(item.distance)} m
+            </small>
+          </div>
+          {item.name && (
+            <a
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--glass-recessed)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.name} Santo Domingo Ecuador`)}`}
+              aria-label={`Buscar ${item.name} en Google Maps`}
+              title="Buscar en Google Maps"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          )}
+        </li>
+      ))}
+    </ul>
   )
 
   if (expanded) {
@@ -769,11 +727,9 @@ export function AttractionList({ places, hideHeading = false }: { places: Attrac
             <li key={`${place.name}-${index}`} className="flex items-start justify-between gap-3">
               <span className="min-w-0 break-words font-medium text-[var(--ink)]">
                 {place.name}
-                {(place.source || place.distance !== undefined) && (
+                {place.distance !== undefined && (
                   <small className="mt-0.5 block text-[0.71rem] font-normal text-[var(--ink-tertiary)]">
-                    {[place.source, place.distance !== undefined ? `${Math.round(place.distance)} m` : undefined]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    {Math.round(place.distance)} m
                   </small>
                 )}
               </span>

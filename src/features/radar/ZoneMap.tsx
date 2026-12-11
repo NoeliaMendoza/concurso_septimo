@@ -4,6 +4,7 @@ import { Building2, Crosshair, LocateFixed, Minus, Navigation, Plus, WifiOff } f
 import { pinRadius } from './engine'
 import { canton, cantonBounds, isInCanton, type Parish } from './geography'
 import { evaluate, levels, scoreFormat, type CategoryId, type Point, type Zone } from './model'
+import { foursquareRelease } from './sources'
 
 const cityCenter: L.LatLngTuple = [-0.253, -79.177]
 const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -61,25 +62,32 @@ export function ZoneMap({
     }
     setLocating(true)
     setLocationNotice('')
+    setDevicePoint(undefined)
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       const map = mapRef.current
       if (!map) return
       const point: Point = [coords.latitude, coords.longitude]
       setLocating(false)
-      if (!isInCanton(point)) {
-        setLocationNotice('Tu ubicación aproximada está fuera del cantón Santo Domingo.')
+      const accuracy = Math.ceil(coords.accuracy)
+      if (!Number.isFinite(accuracy) || accuracy > pinRadius) {
+        const detail = Number.isFinite(accuracy) ? ` (±${scoreFormat.format(accuracy)} m)` : ''
+        setLocationNotice(`La ubicación que reportó tu dispositivo es demasiado imprecisa${detail}. Elige tu parroquia y toca el mapa.`)
         return
       }
-      setDevicePoint({ point, accuracy: coords.accuracy })
-      setLocationNotice(`Precisión aproximada: ${Math.ceil(coords.accuracy)} m.`)
+      if (!isInCanton(point)) {
+        setLocationNotice(`El punto que reportó tu dispositivo cae fuera del cantón (±${scoreFormat.format(accuracy)} m). Si estás en Santo Domingo, elige tu parroquia y toca el mapa.`)
+        return
+      }
+      setDevicePoint({ point, accuracy })
+      setLocationNotice(`Precisión aproximada: ${scoreFormat.format(accuracy)} m.`)
       locateCallback.current(point)
     }, (error) => {
       if (!mapRef.current) return
       setLocating(false)
       setLocationNotice(error.code === error.PERMISSION_DENIED
         ? 'Activa el permiso de ubicación en tu navegador.'
-        : 'No se pudo obtener la ubicación. Intenta de nuevo.')
-    }, { timeout: 10_000, maximumAge: 30_000 })
+        : 'No se pudo obtener una ubicación. Intenta de nuevo o elige tu parroquia en el mapa.')
+    }, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 })
   }
 
   useEffect(() => {
@@ -102,6 +110,11 @@ export function ZoneMap({
     map.attributionControl.addAttribution(
       '<a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>',
     )
+    if (foursquareRelease) {
+      map.attributionControl.addAttribution(
+        '<a href="https://docs.foursquare.com/data-products/docs/access-fsq-os-places">Foursquare OS Places</a>',
+      )
+    }
     map.attributionControl.addAttribution(
       'Límite: <a href="https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_CANTONAL/FeatureServer/0">SNGR</a>',
     )

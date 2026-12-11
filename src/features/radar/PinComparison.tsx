@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { FileText, LocateFixed, RotateCcw } from 'lucide-react'
 import { analyzePoint, pinRadius } from './engine'
 import { evaluate, scoreFormat, type CategoryId, type Point, type Zone } from './model'
-import { osmDate, overtureRelease } from './sources'
 import { AttractionList, ZoneMetrics } from './ZoneDetails'
 
 export type PinIndex = 0 | 1
@@ -242,10 +241,6 @@ export function PinComparison({ pins, active, category, pinError, onActivate, on
         {section === 'pinA' && renderSinglePin(0)}
         {section === 'pinB' && renderSinglePin(1)}
       </div>
-
-      <p className="muted text-[0.72rem]">
-        Catálogo comercial de OpenStreetMap ({osmDate || 'sin fecha'}) y Overture Maps ({overtureRelease}).
-      </p>
     </section>
   )
 }
