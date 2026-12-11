@@ -10,7 +10,7 @@ Requiere Node.js 22.12 o superior.
 npm.cmd install
 npm.cmd run dev
 ```
-
+ej
 Abre la dirección que muestra Vite. En macOS o Linux usa `npm` en lugar de `npm.cmd`. La app arranca con 12 celdas de demostración y cuatro rubros. Los conteos y pesos son sintéticos y las celdas tienen nombres descriptivos.
 
 ## Probar la PWA
