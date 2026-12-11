@@ -25,6 +25,10 @@ Abre la dirección que muestra Vite. En macOS o Linux usa `npm` en lugar de `npm
 
 El [límite cantonal](src/features/radar/data/canton.geojson) corresponde al DPA 2301 de la capa de 2023 del Geoportal de Gestión de Riesgos, generalizado para el visor. El filtro usa las [circunscripciones de la capa parroquial](src/features/radar/data/parroquias.geojson), que representa a la cabecera urbana en conjunto. El [catálogo OSM](src/features/radar/data/openstreetmap.json) contiene atributos seleccionados de OpenStreetMap, disponible bajo ODbL 1.0. La fecha de corte en el JSON y en la interfaz corresponde a la copia utilizada. [Capa cantonal de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_CANTONAL/FeatureServer/0) · [Capa parroquial de la SNGR](https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_PARROQUIAL/FeatureServer/0) · [Licencia y atribución OSM](https://www.openstreetmap.org/copyright)
 
+El [extracto comercial de Overture Maps](src/features/radar/data/overture.json) conserva los candidatos con nombre, un rubro reconocido y confianza de existencia de al menos 0,75. El motor elimina duplicados del mismo rubro y nombre normalizado a menos de 50 m, con prioridad para el punto de OSM. La confianza de Overture sirve como filtro de incorporación. La operación actual de cada local requiere verificación. Los archivos de origen permanecen separados y el extracto conserva las licencias de origen. [Guía de Overture Places](https://docs.overturemaps.org/guides/places/) · [Licencias y atribución](https://docs.overturemaps.org/attribution/)
+
+La capa [WorldPop Ecuador 2025](src/features/radar/data/worldpop.json) es un recorte de los conteos residenciales modelados de la versión restringida R2025A v1. Bondarenko et al. (2025), WorldPop, University of Southampton. La ficha suma los píxeles cuyo centro cae dentro del radio y redondea el resultado para mostrarlo como contexto. El índice se calcula con los registros comerciales y de afluencia. [Conjunto original de WorldPop](https://doi.org/10.5258/SOTON/WP00839) · [Licencia CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
 ### Cargar el CSV propio
 
 Añade los lugares levantados en campo a [afluencia.csv](src/features/radar/data/afluencia.csv). La plantilla empieza vacía. Usa UTF-8, punto decimal y el encabezado `nombre,latitud,longitud,peso`. El peso debe ser un entero del 1 al 5. Usa comillas dobles si el nombre contiene comas y escribe dos comillas para representar una comilla literal. Se omiten filas inválidas, duplicadas y ubicaciones fuera del cantón. Si un lugar propio coincide por nombre y está a menos de 35 m de un punto de OSM, prevalece el lugar propio.
@@ -39,6 +43,22 @@ python scripts/extraer-osm.py ruta/al/ecuador-latest.osm.pbf src/features/radar/
 ```
 
 El extractor trabaja sobre la extensión rectangular y la aplicación descarta los puntos que caen fuera del polígono. Tras actualizar cualquiera de las fuentes, vuelve a compilar para incluir los cambios en la PWA.
+
+### Actualizar las fuentes complementarias
+
+Instala la herramienta `overturemaps` y descarga `place` en formato GeoJSON Sequence. Lee `last_release` del archivo `.state` generado por la herramienta y usa ese valor al preparar el extracto. La versión incluida se generó de esta forma:
+
+```powershell
+overturemaps download --bbox=-79.549,-0.701,-78.745,0.019 --type=place -f geojsonseq -o santo-domingo.geojsonl
+$overtureRelease = (Get-Content santo-domingo.geojsonl.state -Raw | ConvertFrom-Json).last_release
+python scripts/extraer-overture.py santo-domingo.geojsonl src/features/radar/data/overture.json --release $overtureRelease
+```
+
+Para regenerar la capa residencial usa el GeoTIFF oficial de Ecuador 2025, versión R2025A v1, con `rasterio` instalado:
+
+```powershell
+python scripts/extraer-worldpop.py ruta/al/ecu_pop_2025_CN_100m_R2025A_v1.tif src/features/radar/data/worldpop.json
+```
 
 ## Probar la PWA
 
@@ -69,6 +89,6 @@ Con la base vacía o sin acceso a Supabase, la app usa el catálogo local. Si pi
 | `src/lib/supabase.ts` | Configuración del cliente de Supabase |
 | `supabase/migrations/` | Tablas, restricciones y políticas de lectura |
 
-El motor agrega los registros a celdas de aproximadamente 500 m. El índice divide la suma de los pesos de afluencia entre el número de competidores mapeados del rubro más uno. Los umbrales iniciales son 4 para oportunidad alta y 2 para media. El catálogo local requiere al menos un comercio y un punto de afluencia registrados en la celda para calcular el índice. El modo inverso ordena los rubros por este mismo índice. El comparador usa el mismo cálculo a 300 m en línea recta alrededor de cada pin. Los pesos representan afluencia potencial y las cifras son orientativas.
+El mapa usa celdas de aproximadamente 500 m para seleccionar ubicaciones. Tanto la celda como el pin usan un radio de 500 m en línea recta. El índice divide la suma de pesos de afluencia entre los comercios mapeados del rubro más uno. Los umbrales iniciales son 4 para oportunidad alta y 2 para media. Para calcular un índice local se requiere al menos un comercio de cualquier rubro y un punto de afluencia dentro del radio. Si hay menos de tres comercios o menos de dos puntos de afluencia, el resultado se etiqueta **Evidencia limitada**, con borde discontinuo en el mapa. El modo inverso ordena los rubros por el mismo índice. Los pesos representan afluencia potencial y las cifras son orientativas.
 
 La monetización de esta base usa una tarjeta marcada como **Patrocinado** en el panel lateral. El índice se calcula únicamente con los datos geográficos. Puedes sustituir el anuncio de ejemplo en [App.tsx](src/app/App.tsx) con el nombre, la descripción y la URL HTTPS de un patrocinador.

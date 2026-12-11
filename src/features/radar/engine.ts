@@ -1,10 +1,14 @@
-import { cantonBounds, distanceMeters } from './geography'
-import { categories, type Point, type Zone } from './model'
+import { cantonBounds, distanceMeters, isInCanton } from './geography'
+import { categories, zoneCenter, type Point, type Zone } from './model'
 import { catalog, type Business, type Place } from './sources'
 
 const cellStep = 0.0045
 const [[originLat, originLon]] = cantonBounds
-export const pinRadius = 300
+export const analysisRadius = 500
+export const pinRadius = analysisRadius
+
+type Neighborhood = { businesses: Business[]; places: Place[] }
+type GridCell = Neighborhood & { row: number; column: number }
 
 function cellIndex([lat, lon]: Point) {
   return {
@@ -19,72 +23,120 @@ function cellBounds(row: number, column: number): [Point, Point] {
   return [[south, west], [south + cellStep, west + cellStep]]
 }
 
+function cellKey(row: number, column: number) {
+  return `${row}-${column}`
+}
+
 export function gridCellId(point: Point) {
   const { row, column } = cellIndex(point)
-  return `cell-${row}-${column}`
+  return `cell-${cellKey(row, column)}`
 }
 
-export function unobservedCell(point: Point): Zone {
-  const { row, column } = cellIndex(point)
-  return {
-    id: `unobserved-${row}-${column}`,
-    name: 'Celda sin registros',
-    bounds: cellBounds(row, column),
-    competitors: {},
-    attractors: [],
-    coverage: false,
-  }
-}
+function zoneFromEvidence(zone: Pick<Zone, 'id' | 'name' | 'bounds'>, point: Point, nearby: Neighborhood, radius: number): Zone {
+  const businesses = nearby.businesses
+    .map(({ name, category, source, point: location }) => ({
+      name, category, source, distance: distanceMeters(point, location),
+    }))
+    .filter(({ distance }) => distance <= radius)
+    .sort((a, b) => a.distance - b.distance)
 
-function zoneFromEvidence(zone: Pick<Zone, 'id' | 'name' | 'bounds'>, businesses: Business[], places: Place[]): Zone {
+  const attractors = nearby.places
+    .map(({ name, weight, source, point: location }) => ({
+      name, weight, source, distance: distanceMeters(point, location),
+    }))
+    .filter(({ distance }) => distance <= radius)
+    .sort((a, b) => a.distance - b.distance)
+
   const competitors = Object.fromEntries(categories.map(({ id }) => [id, 0]))
   for (const business of businesses) competitors[business.category]++
+  const openStreetMap = businesses.filter(({ source }) => source === 'OpenStreetMap').length
 
   return {
     ...zone,
     competitors,
-    attractors: places
-      .map(({ name, weight, source }) => ({ name, weight, source }))
-      .sort((a, b) => b.weight - a.weight || a.name.localeCompare(b.name)),
-    coverage: businesses.length > 0 && places.length > 0,
+    attractors,
+    coverage: businesses.length > 0 && attractors.length > 0,
+    evidence: {
+      center: point,
+      radius,
+      mappedBusinesses: businesses.length,
+      openStreetMap,
+      overture: businesses.length - openStreetMap,
+      businesses,
+    },
   }
 }
 
-export function buildZones(businesses: Business[], places: Place[]) {
-  const grid = new Map<string, { row: number; column: number; businesses: Business[]; places: Place[] }>()
+function indexEvidence(businesses: Business[], places: Place[]) {
+  const grid = new Map<string, GridCell>()
 
   function getCell(point: Point) {
     const { row, column } = cellIndex(point)
-    const key = `${row}-${column}`
+    const key = cellKey(row, column)
     const existing = grid.get(key)
     if (existing) return existing
-    const cell = { row, column, businesses: [], places: [] }
+    const cell: GridCell = { row, column, businesses: [], places: [] }
     grid.set(key, cell)
     return cell
   }
 
   for (const business of businesses) getCell(business.point).businesses.push(business)
   for (const place of places) getCell(place.point).places.push(place)
+  return grid
+}
 
-  return Array.from(grid, ([key, { row, column, businesses, places }]) => {
-    return zoneFromEvidence({
+function nearbyCells(grid: Map<string, GridCell>, { row, column }: { row: number; column: number }) {
+  const cells: GridCell[] = []
+  // A la latitud de Santo Domingo una celda mide ligeramente más de 500 m por lado.
+  for (let y = row - 1; y <= row + 1; y++) {
+    for (let x = column - 1; x <= column + 1; x++) {
+      const cell = grid.get(cellKey(y, x))
+      if (cell) cells.push(cell)
+    }
+  }
+  return {
+    businesses: cells.flatMap((cell) => cell.businesses),
+    places: cells.flatMap((cell) => cell.places),
+  }
+}
+
+function zonesFromGrid(grid: Map<string, GridCell>, radius: number) {
+  return Array.from(grid, ([key, cell]) => {
+    const { row, column } = cell
+    const zone = {
       id: `cell-${key}`,
-      name: places[0]?.name ?? businesses.find((business) => business.name)?.name ?? `Celda ${key}`,
+      name: cell.places[0]?.name ?? cell.businesses.find((business) => business.name)?.name ?? `Celda ${key}`,
       bounds: cellBounds(row, column),
-    }, businesses, places)
+    }
+    return zoneFromEvidence(zone, zoneCenter(zone), nearbyCells(grid, cell), radius)
   }).sort((a, b) =>
     Number(b.coverage) - Number(a.coverage) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
   )
 }
 
-export const localZones = buildZones(catalog.businesses, catalog.places)
+export function buildZones(businesses: Business[], places: Place[], radius: 300 | 500 = analysisRadius) {
+  return zonesFromGrid(indexEvidence(businesses, places), radius)
+}
+
+const localGrid = indexEvidence(catalog.businesses, catalog.places)
+export const localZones = zonesFromGrid(localGrid, analysisRadius)
+
+export function unobservedCell(point: Point): Zone {
+  const index = cellIndex(point)
+  const bounds = cellBounds(index.row, index.column)
+  const center = zoneCenter({ bounds })
+  const anchor = isInCanton(center) ? center : point
+  return zoneFromEvidence({
+    id: `unobserved-${cellKey(index.row, index.column)}`,
+    name: 'Celda sin registros propios',
+    bounds,
+  }, anchor, nearbyCells(localGrid, cellIndex(anchor)), analysisRadius)
+}
 
 export function analyzePoint(point: Point, name: string): Zone {
   return zoneFromEvidence({
     id: name,
     name,
     bounds: [point, point],
-  },
-  catalog.businesses.filter((business) => distanceMeters(point, business.point) <= pinRadius),
-  catalog.places.filter((place) => distanceMeters(point, place.point) <= pinRadius))
+  }, point, nearbyCells(localGrid, cellIndex(point)), pinRadius)
 }

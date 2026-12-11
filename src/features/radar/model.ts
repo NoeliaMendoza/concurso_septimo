@@ -13,6 +13,7 @@ export interface Attractor {
   name: string
   weight: number
   source?: 'OpenStreetMap' | 'Levantamiento propio'
+  distance?: number
 }
 
 export interface Zone {
@@ -22,9 +23,22 @@ export interface Zone {
   competitors: Partial<Record<CategoryId, number>>
   attractors: Attractor[]
   coverage?: boolean
+  evidence?: {
+    center: Point
+    radius: number
+    mappedBusinesses: number
+    openStreetMap: number
+    overture: number
+    businesses: {
+      name: string | undefined
+      category: CategoryId
+      source: 'OpenStreetMap' | 'Overture Maps'
+      distance: number
+    }[]
+  }
 }
 
-export function zoneCenter({ bounds: [[south, west], [north, east]] }: Zone): Point {
+export function zoneCenter({ bounds: [[south, west], [north, east]] }: Pick<Zone, 'bounds'>): Point {
   return [(south + north) / 2, (west + east) / 2]
 }
 
@@ -42,7 +56,9 @@ export function evaluate(zone: Zone, category: CategoryId) {
     ? null
     : demand / (competitors + 1)
   const level = score === null ? levels.unknown : score >= 4 ? levels.high : score >= 2 ? levels.medium : levels.low
-  return { demand, competitors, score, level }
+  const limitedEvidence = zone.evidence !== undefined && score !== null &&
+    (zone.evidence.mappedBusinesses < 3 || zone.attractors.length < 2)
+  return { demand, competitors, score, level, limitedEvidence }
 }
 
 export function rankCategories(zone: Zone) {

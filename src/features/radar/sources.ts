@@ -1,12 +1,14 @@
 import ownCsv from './data/afluencia.csv?raw'
 import osmJson from './data/openstreetmap.json'
+import overtureJson from './data/overture.json'
 import { distanceMeters, isInCanton } from './geography'
-import type { Attractor, CategoryId, Point } from './model'
+import { categories, type Attractor, type CategoryId, type Point } from './model'
 
 export interface Business {
   name: string | undefined
   category: CategoryId
   point: Point
+  source: 'OpenStreetMap' | 'Overture Maps'
 }
 
 export type Place = Attractor & { point: Point }
@@ -18,6 +20,13 @@ interface OsmElement {
   lon?: number
   center?: { lat: number; lon: number }
   tags?: Record<string, string | undefined>
+}
+
+interface OverturePlace {
+  id: string
+  name: string
+  category: string
+  point: number[]
 }
 
 const shops: Record<string, CategoryId> = {
@@ -44,18 +53,20 @@ const attractions: Record<string, { label: string; weight: number }> = {
 }
 
 function normalizeName(name: string) {
-  return name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+  return name.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 }
 
 function duplicates(
   point: Point,
   name: string | undefined,
   seen: Map<string, Point[]>,
+  range = 35,
 ) {
   if (!name) return false
   const key = normalizeName(name)
   const matches = seen.get(key) ?? []
-  if (matches.some((match) => distanceMeters(point, match) < 35)) return true
+  if (matches.some((match) => distanceMeters(point, match) < range)) return true
   seen.set(key, [...matches, point])
   return false
 }
@@ -87,7 +98,7 @@ export function parseOwnPlaces(csv: string): { places: Place[]; rejected: number
   return { places, rejected }
 }
 
-export function loadSources(osm: { elements: OsmElement[] }, csv: string) {
+export function loadSources(osm: { elements: OsmElement[] }, csv: string, overture: OverturePlace[] = []) {
   const own = parseOwnPlaces(csv)
   const businesses: Business[] = []
   const places = [...own.places]
@@ -109,7 +120,7 @@ export function loadSources(osm: { elements: OsmElement[] }, csv: string) {
     const name = tags.name?.trim() || undefined
     const category = shops[tags.shop ?? ''] ?? amenities[tags.amenity ?? '']
     if (category && !duplicates(point, name && `${category}/${name}`, businessNames)) {
-      businesses.push({ name, category, point })
+      businesses.push({ name, category, point, source: 'OpenStreetMap' })
     }
     const attraction = attractions[tags.amenity ?? '']
     if (attraction && !duplicates(point, name, placeNames)) {
@@ -117,8 +128,29 @@ export function loadSources(osm: { elements: OsmElement[] }, csv: string) {
     }
   }
 
-  return { businesses, places, ownCount: own.places.length, rejectedRows: own.rejected, csvError: own.error }
+  const osmCount = businesses.length
+  const categoryKeys = new Set<string>(categories.map(({ id }) => id))
+  const overtureIds = new Set<string>()
+  for (const place of overture) {
+    const [lat, lon] = place.point
+    const point: Point = [lat, lon]
+    const name = place.name.trim()
+    if (!name || !categoryKeys.has(place.category) || !Number.isFinite(lat) ||
+      !Number.isFinite(lon) || !isInCanton(point) || overtureIds.has(place.id)) continue
+
+    overtureIds.add(place.id)
+    const category = place.category as CategoryId
+    if (!duplicates(point, `${category}/${name}`, businessNames, 50)) {
+      businesses.push({ name, category, point, source: 'Overture Maps' })
+    }
+  }
+
+  return {
+    businesses, places, osmCount, overtureCount: businesses.length - osmCount,
+    ownCount: own.places.length, rejectedRows: own.rejected, csvError: own.error,
+  }
 }
 
-export const catalog = loadSources(osmJson, ownCsv)
+export const catalog = loadSources(osmJson, ownCsv, overtureJson.places)
 export const osmDate = osmJson.osm3s?.timestamp_osm_base?.slice(0, 10) ?? ''
+export const overtureRelease = overtureJson.release

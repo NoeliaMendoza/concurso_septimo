@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Compass, Layers3, MapPin, Radar, ScanLine, WifiOff } from 'lucide-react'
 import { SponsorCard } from '../features/ads/SponsorCard'
 import { InstallButton } from '../features/pwa/InstallButton'
-import { unobservedCell } from '../features/radar/engine'
+import { analysisRadius, unobservedCell } from '../features/radar/engine'
 import { isInCanton, isInParish, parishes } from '../features/radar/geography'
-import { categories, zoneCenter, type CategoryId, type Point, type Zone } from '../features/radar/model'
+import { categories, evaluate, zoneCenter, type CategoryId, type Point, type Zone } from '../features/radar/model'
 import { PinComparison, type PinIndex } from '../features/radar/PinComparison'
-import { catalog, osmDate } from '../features/radar/sources'
+import { catalog, osmDate, overtureRelease } from '../features/radar/sources'
 import { useZones } from '../features/radar/useZones'
 import { ZoneDetails } from '../features/radar/ZoneDetails'
 import { ZoneMap } from '../features/radar/ZoneMap'
@@ -33,6 +33,7 @@ export function App() {
   [parish, zones])
   const mapZones = useMemo(() => unobserved ? [...visibleZones, unobserved] : visibleZones, [visibleZones, unobserved])
   const selected = mapZones.find((zone) => zone.id === selectedId)
+  const scoredZones = visibleZones.filter((zone) => evaluate(zone, category).score !== null).length
   const comparing = mode === 'comparison'
 
   const selectZone = useCallback((id: string) => {
@@ -138,7 +139,7 @@ export function App() {
                   <p role="status">Toca el mapa para marcar la <strong>ubicación {activePin === 0 ? 'A' : 'B'}</strong>.</p>
                   {pinError && <p className="mt-1 font-semibold" role="alert">{pinError}</p>}
                 </>
-              ) : <p>{visibleZones.length} celdas con registros · Aproximadamente 500 m por lado</p>}
+              ) : <p>{scoredZones} de {visibleZones.length} celdas con índice · Radio local de {analysisRadius} m</p>}
             </div>
           </section>
 
@@ -172,13 +173,15 @@ export function App() {
         <details className="method mt-5">
           <summary>Cómo se calcula el índice</summary>
           <p className="muted mt-2 text-sm">
-            Se suman los pesos de los puntos de afluencia de la zona y se divide el resultado entre los competidores del rubro más uno.
-            La oportunidad es alta a partir de 4, media desde 2 y baja por debajo de 2. Las áreas grises tienen datos insuficientes.
-            Los conteos se refieren a comercios mapeados. La demanda es una aproximación basada en los lugares registrados.
+            Para el catálogo local, el índice usa los comercios y puntos de afluencia a {analysisRadius} m del centro
+            de la celda o del pin. Divide los pesos de afluencia entre los comercios registrados del rubro más uno.
+            El índice es alto desde 4, medio desde 2 y bajo por debajo de 2. El mapa indica evidencia limitada cuando el
+            entorno tiene menos de tres comercios o dos puntos de afluencia. La población residencial se muestra como contexto.
           </p>
           <p className="muted mt-2 text-sm">
-            Catálogo local: {catalog.businesses.length} comercios y {catalog.places.length} puntos de afluencia,
-            con {catalog.ownCount} aportes del CSV propio. OpenStreetMap {osmDate || 'sin fecha disponible'}.
+            Catálogo local: {catalog.osmCount} comercios de OpenStreetMap ({osmDate || 'sin fecha disponible'})
+            {' y '}{catalog.overtureCount} de Overture Maps ({overtureRelease}). Afluencia: {catalog.places.length} puntos,
+            con {catalog.ownCount} aportes del CSV propio.
           </p>
           {catalog.csvError && <p className="mt-2 text-sm">{catalog.csvError}</p>}
           {catalog.rejectedRows > 0 && <p className="mt-2 text-sm">Filas inválidas o duplicadas del CSV: {catalog.rejectedRows}.</p>}

@@ -1,7 +1,7 @@
 import { LocateFixed } from 'lucide-react'
 import { analyzePoint, pinRadius } from './engine'
 import type { CategoryId, Point } from './model'
-import { osmDate } from './sources'
+import { osmDate, overtureRelease } from './sources'
 import { AttractionList, ZoneMetrics } from './ZoneDetails'
 
 export type PinIndex = 0 | 1
@@ -48,7 +48,7 @@ export function PinComparison({ pins, active, category, onActivate, onClear }: P
           )
         })}
       </div>
-      <p className="muted mt-3 text-xs">Fuente de comercios mapeados: OpenStreetMap{osmDate && ` · ${osmDate}`}.</p>
+      <p className="muted mt-3 text-xs">Catálogo comercial de OpenStreetMap ({osmDate}) y Overture Maps ({overtureRelease}).</p>
     </section>
   )
 }

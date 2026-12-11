@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.endsWith('/src/features/radar/data/worldpop.json')) return 'poblacion-santo-domingo'
           if (id.includes('/src/features/radar/data/')) return 'catalogo-santo-domingo'
         },
       },

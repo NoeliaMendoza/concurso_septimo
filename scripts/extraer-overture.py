@@ -1,0 +1,71 @@
+"""Prepara un extracto comercial a partir de Overture Places en GeoJSON Sequence."""
+
+import argparse
+import json
+from pathlib import Path
+
+RUBROS = {
+    "grocery_store": "grocery",
+    "supermarket": "grocery",
+    "convenience_store": "grocery",
+    "pharmacy": "pharmacy",
+    "restaurant": "restaurant",
+    "bakery": "bakery",
+    "cafe": "cafe",
+    "coffee_shop": "cafe",
+}
+CONFIDENCE_MINIMUM = 0.75
+
+
+def extract_commerce(feature):
+    props = feature["properties"]
+    taxonomy = props.get("taxonomy") or {}
+    primary = taxonomy.get("primary")
+    if primary == "internet_cafe":
+        return None
+    category = next(
+        (RUBROS[key] for key in [primary, *reversed(taxonomy.get("hierarchy") or [])] if key in RUBROS),
+        None,
+    )
+    name = (props.get("names") or {}).get("primary")
+    confidence = props.get("confidence") or 0
+    geometry = feature["geometry"]
+    if not category or not name or confidence < CONFIDENCE_MINIMUM or geometry["type"] != "Point":
+        return None
+    if props.get("operating_status") in {"permanently_closed", "temporarily_closed"}:
+        return None
+
+    longitude, latitude = geometry["coordinates"][:2]
+    return {
+        "id": feature["id"],
+        "name": name,
+        "category": category,
+        "point": [round(latitude, 7), round(longitude, 7)],
+        "confidence": confidence,
+        "licenses": sorted({item["license"] for item in props["sources"] if item.get("license")}),
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--release", required=True)
+    args = parser.parse_args()
+
+    places = []
+    with args.input.open(encoding="utf-8") as source:
+        for line in source:
+            record = line.strip().lstrip("\x1e")
+            if record and (place := extract_commerce(json.loads(record))):
+                places.append(place)
+    if not places:
+        raise SystemExit("La descarga no contiene comercios que cumplan el filtro.")
+
+    document = {"release": args.release, "places": sorted(places, key=lambda place: place["id"])}
+    args.output.write_text(json.dumps(document, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"{len(places)} comercios candidatos con confianza de existencia >= {CONFIDENCE_MINIMUM:.2f}.")
+
+
+if __name__ == "__main__":
+    main()

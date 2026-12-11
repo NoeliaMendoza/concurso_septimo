@@ -40,6 +40,7 @@ export function ZoneMap({ zones, parish, category, selectedId, onSelect, online,
     }).fitBounds(cantonBounds, { padding: [24, 24] })
     map.attributionControl.setPrefix(false)
     map.attributionControl.addAttribution(osmAttribution)
+    map.attributionControl.addAttribution('<a href="https://docs.overturemaps.org/attribution/">Overture Maps</a>')
     map.attributionControl.addAttribution('Límite: <a href="https://sgrportal.gestionderiesgos.gob.ec/server/rest/services/0_GDB_MIN_PUB/LIMITE_CANTONAL/FeatureServer/0">SNGR</a>')
     L.geoJSON(canton, {
       interactive: false,
@@ -119,13 +120,14 @@ export function ZoneMap({ zones, parish, category, selectedId, onSelect, online,
   useEffect(() => {
     for (const zone of zones) {
       const selected = zone.id === selectedId
-      const { level } = evaluate(zone, category)
+      const { level, limitedEvidence } = evaluate(zone, category)
       const rectangle = cells.current.get(zone.id)
       rectangle?.setStyle({
         color: selected ? '#103a32' : level.color,
         fillColor: level.fill,
-        fillOpacity: selected ? 0.67 : 0.52,
+        fillOpacity: selected ? 0.67 : limitedEvidence ? 0.34 : 0.52,
         weight: selected ? 3 : 1.25,
+        dashArray: limitedEvidence ? '4 3' : undefined,
       })
       if (selected) rectangle?.bringToFront()
     }
@@ -144,6 +146,18 @@ export function ZoneMap({ zones, parish, category, selectedId, onSelect, online,
     const map = mapRef.current
     if (!map) return
     const marks = L.layerGroup().addTo(map)
+
+    if (!pickingPoint) {
+      const evidence = zones.find((zone) => zone.id === selectedId)?.evidence
+      if (evidence) {
+        L.circle(evidence.center, {
+          radius: evidence.radius, color: pinColors[0], weight: 2,
+          fill: false, interactive: false,
+        }).addTo(marks)
+      }
+      return () => { marks.remove() }
+    }
+
     pins.forEach((point, index) => {
       if (!point) return
       const color = pinColors[index]
@@ -155,7 +169,7 @@ export function ZoneMap({ zones, parish, category, selectedId, onSelect, online,
       }).addTo(marks)
     })
     return () => { marks.remove() }
-  }, [pins, zones, pickingPoint])
+  }, [pins, zones, selectedId, pickingPoint])
 
   useEffect(() => {
     const map = mapRef.current
@@ -192,6 +206,7 @@ export function ZoneMap({ zones, parish, category, selectedId, onSelect, online,
             </li>
           ))}
         </ul>
+        <p className="muted mt-1.5 text-xs">Borde discontinuo: evidencia limitada</p>
       </div>
       {(!online || tilesFailed) && (
         <p className="map-notice absolute top-4 left-4 z-[500] text-xs">Mapa de calles no disponible</p>
